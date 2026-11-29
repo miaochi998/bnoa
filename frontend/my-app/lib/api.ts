@@ -2995,17 +2995,6 @@ class ApiClient {
     return r.data;
   }
 
-  async analyzeCommission(data: {
-    linkId: string;
-    sellingPrices: { skuId: string; price: number }[];
-  }): Promise<any> {
-    const r = await this.request<any>('/business/pricing/commission-analysis', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-    return r.data;
-  }
-
   async savePricingPlan(data: any): Promise<any> {
     const r = await this.request<any>('/business/pricing/plans', {
       method: 'POST',
@@ -3041,14 +3030,6 @@ class ApiClient {
       `/business/pricing/plans/${planId}/refresh-costs`,
       { method: 'POST' },
     );
-    return r.data;
-  }
-
-  async updatePricingPlan(id: string, data: any): Promise<any> {
-    const r = await this.request<any>(`/business/pricing/plans/${id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(data),
-    });
     return r.data;
   }
 

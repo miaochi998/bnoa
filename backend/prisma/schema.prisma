@@ -988,7 +988,14 @@ model PricingPlan {
   selectedPrices       Json?       @map("selected_prices")
   /// 方案保存时的 SKU 成本基线：{ savedAt, skus: [{ id, name, cost }] }
   costSnapshot         Json?       @map("cost_snapshot")
-  needsUpdate          Boolean     @default(false) @map("needs_update")
+  /// 退款率（0~1，运营估算，空=0）
+  refundRate             Decimal?  @map("refund_rate") @db.Decimal(5, 4)
+  /// 是否达人投流（true 时 talentAdCommissionRate 参与计算）
+  talentAdEnabled        Boolean   @default(false) @map("talent_ad_enabled")
+  /// 达人投流佣金率（0~1，仅达人投流时使用）
+  talentAdCommissionRate Decimal?  @map("talent_ad_commission_rate") @db.Decimal(5, 4)
+  /// 目标 ROI（>0，可选，用于反推盈亏）
+  targetRoi              Decimal?  @map("target_roi") @db.Decimal(8, 4)
   remark               String?
   createdAt            DateTime    @default(now()) @map("created_at")
   updatedAt            DateTime    @updatedAt @map("updated_at")

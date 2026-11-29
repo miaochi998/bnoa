@@ -9,7 +9,6 @@ import {
     Max,
     MaxLength,
     ArrayMinSize,
-    ValidateNested,
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import {
@@ -51,35 +50,6 @@ export class CalculatePricingDto {
     @Min(0)
     @Max(1)
     taxRate?: number;
-}
-
-// ==================== 佣金分析 ====================
-
-class SkuSellingPrice {
-    @ApiProperty({ description: 'SKU ID' })
-    @IsUUID()
-    skuId: string;
-
-    @ApiProperty({ description: '暂定售价' })
-    @IsNumber()
-    @Min(0)
-    price: number;
-}
-
-export class CommissionAnalysisDto {
-    @ApiProperty({ description: '链接ID' })
-    @IsUUID()
-    linkId: string;
-
-    @ApiProperty({
-        description: 'SKU暂定售价列表',
-        type: [SkuSellingPrice],
-    })
-    @IsArray()
-    @ArrayMinSize(1)
-    @ValidateNested({ each: true })
-    @Type(() => SkuSellingPrice)
-    sellingPrices: SkuSellingPrice[];
 }
 
 // ==================== 方案 CRUD ====================
@@ -133,34 +103,43 @@ export class SavePricingPlanDto {
     @IsOptional()
     @IsString()
     remark?: string;
-}
-
-export class UpdatePricingPlanDto {
-    @ApiPropertyOptional({ description: '方案名称' })
-    @IsOptional()
-    @IsString()
-    @MaxLength(200)
-    name?: string;
 
     @ApiPropertyOptional({
-        description: '选定售价（{ skuId: profitRate }）',
-    })
-    @IsOptional()
-    selectedPrices?: Record<string, number>;
-
-    @ApiPropertyOptional({
-        description: '达人佣金率',
+        description: '退款率（0~1，运营估算）',
+        example: 0.1,
     })
     @IsOptional()
     @IsNumber()
     @Min(0)
     @Max(1)
-    talentCommissionRate?: number;
+    refundRate?: number;
 
-    @ApiPropertyOptional({ description: '备注' })
+    @ApiPropertyOptional({
+        description: '是否达人投流',
+    })
     @IsOptional()
-    @IsString()
-    remark?: string;
+    @IsBoolean()
+    talentAdEnabled?: boolean;
+
+    @ApiPropertyOptional({
+        description: '达人投流佣金率（0~1，仅达人投流时使用）',
+        example: 0.05,
+    })
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    @Max(1)
+    talentAdCommissionRate?: number;
+
+    @ApiPropertyOptional({
+        description: '目标ROI（>0，可选，用于反推盈亏）',
+        example: 3,
+    })
+    @IsOptional()
+    @IsNumber()
+    @Min(0.01)
+    @Max(9999.9999)
+    targetRoi?: number;
 }
 
 export class PricingPlanQueryDto {

@@ -242,6 +242,10 @@ export const FIELD_PERMISSION_REGISTRY: FieldPermissionDefinition[] = [
   { module: 'pricing', field: 'commissionRate', name: '平台佣金率', group: '定价参数', editable: true, defaultVisible: true, sensitive: true },
   { module: 'pricing', field: 'taxRate', name: '税费率', group: '定价参数', editable: true, defaultVisible: true, sensitive: true },
   { module: 'pricing', field: 'talentCommissionRate', name: '达人佣金率', group: '定价参数', editable: true, defaultVisible: true, sensitive: true },
+  { module: 'pricing', field: 'refundRate', name: '退款率', group: '定价参数', editable: true, defaultVisible: true, sensitive: true, note: '运营估算值，用于保本ROI测算' },
+  { module: 'pricing', field: 'talentAdEnabled', name: '达人投流', group: '定价参数', editable: true, defaultVisible: true, note: '为达人素材投流时开启，参与保本ROI计算' },
+  { module: 'pricing', field: 'talentAdCommissionRate', name: '达人投流佣金率', group: '定价参数', editable: true, defaultVisible: true, sensitive: true },
+  { module: 'pricing', field: 'targetRoi', name: '目标ROI', group: '定价参数', editable: true, defaultVisible: true, sensitive: true, note: '可选，用于反推投流后盈亏' },
   // 方案数据
   { module: 'pricing', field: 'selectedPrices', name: '选定售价', group: '方案数据', editable: true, defaultVisible: true, sensitive: true, note: '每个 SKU 选定的利润档位' },
   { module: 'pricing', field: 'skuSummaries', name: '方案汇总明细', group: '方案数据', editable: false, defaultVisible: true, sensitive: true, note: '含各 SKU 成本/建议售价/毛利润，派生数据不可编辑' },

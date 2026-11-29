@@ -24,6 +24,7 @@ import {
 import { ProfitRateDialog } from './ProfitRateDialog';
 import { PricingMatrix } from './PricingMatrix';
 import { TentativeAnalysis } from './TentativeAnalysis';
+import { BreakEvenRoi } from './BreakEvenRoi';
 import {
     TalentCommissionAnalysis,
 } from './TalentCommissionAnalysis';
@@ -65,6 +66,12 @@ export default function PricingPage() {
         useState<TentativeMap>({});
     const [talentRate, setTalentRate] =
         useState('10');
+    // 保本ROI 参数
+    const [refundRate, setRefundRate] = useState('0');
+    const [talentAdEnabled, setTalentAdEnabled] = useState(false);
+    const [talentAdCommissionRate, setTalentAdCommissionRate] =
+        useState('0');
+    const [targetRoi, setTargetRoi] = useState('');
     const [saveOpen, setSaveOpen] = useState(false);
     const [planName, setPlanName] = useState('');
     const [saving, setSaving] = useState(false);
@@ -75,7 +82,10 @@ export default function PricingPage() {
     }, []);
 
     // 从 URL 参数自动加载方案
+    // ⚠️ 必须等字段权限加载完成（fp.loaded）再判断 canView，
+    // 否则带 ?planId 直接打开/刷新时会因权限未就绪而误报「无查看权限」。
     useEffect(() => {
+        if (!fp.loaded) return;
         const planId = searchParams.get('planId');
         if (planId && !planLoadedRef.current) {
             planLoadedRef.current = true;
@@ -87,7 +97,7 @@ export default function PricingPage() {
                 })
                 .catch(() => {});
         }
-    }, [searchParams]);
+    }, [searchParams, fp.loaded]);
 
     const handleCalculate = async () => {
         if (!linkId) {
@@ -156,6 +166,15 @@ export default function PricingPage() {
                         ? tentativeMap : undefined,
                 talentCommissionRate:
                     !isNaN(tcr) ? tcr : undefined,
+                refundRate: !isNaN(parseFloat(refundRate))
+                    ? parseFloat(refundRate) / 100 : 0,
+                talentAdEnabled,
+                talentAdCommissionRate:
+                    !isNaN(parseFloat(talentAdCommissionRate))
+                        ? parseFloat(talentAdCommissionRate) / 100
+                        : 0,
+                targetRoi: parseFloat(targetRoi) > 0
+                    ? parseFloat(targetRoi) : undefined,
             });
             setSaveOpen(false);
             setPlanName('');
@@ -173,6 +192,29 @@ export default function PricingPage() {
         if (!fp.canView('profitRates') || !fp.canView('commissionRate')) {
             alert('没有定价方案「利润率」或「平台佣金率」的查看权限，无法加载该方案');
             return;
+        }
+        // 保本ROI 参数：先重置，再按方案回填（被字段权限剥离的字段保持默认）
+        setRefundRate('0');
+        setTalentAdEnabled(false);
+        setTalentAdCommissionRate('0');
+        setTargetRoi('');
+        if (plan.refundRate != null) {
+            setRefundRate(
+                String(Number(plan.refundRate) * 100),
+            );
+        }
+        if (plan.talentAdEnabled != null) {
+            setTalentAdEnabled(!!plan.talentAdEnabled);
+        }
+        if (plan.talentAdCommissionRate != null) {
+            setTalentAdCommissionRate(
+                String(
+                    Number(plan.talentAdCommissionRate) * 100,
+                ),
+            );
+        }
+        if (plan.targetRoi != null) {
+            setTargetRoi(String(Number(plan.targetRoi)));
         }
         setLinkId(plan.linkId);
         setSelectedRates(
@@ -356,6 +398,22 @@ export default function PricingPage() {
                 <TentativeAnalysis
                     result={result} commissionRate={cr}
                     taxRate={tr} tentativeMap={tentativeMap}
+                />
+            )}
+            {result && result.skus.length > 0 && (
+                <BreakEvenRoi
+                    result={result}
+                    commissionRate={cr}
+                    taxRate={tr}
+                    tentativeMap={tentativeMap}
+                    refundRate={refundRate}
+                    onRefundRateChange={setRefundRate}
+                    talentAdEnabled={talentAdEnabled}
+                    onTalentAdEnabledChange={setTalentAdEnabled}
+                    talentAdCommissionRate={talentAdCommissionRate}
+                    onTalentAdCommissionRateChange={setTalentAdCommissionRate}
+                    targetRoi={targetRoi}
+                    onTargetRoiChange={setTargetRoi}
                 />
             )}
             {result && result.skus.length > 0 && (

@@ -7,9 +7,7 @@ import {
 import { PrismaService } from '../../config/prisma.service';
 import {
     CalculatePricingDto,
-    CommissionAnalysisDto,
     SavePricingPlanDto,
-    UpdatePricingPlanDto,
     PricingPlanQueryDto,
 } from './dto/pricing.dto';
 
@@ -42,7 +40,14 @@ export class PricingService {
 
     // ==================== 计算引擎 ====================
 
-    async calculateMatrix(dto: CalculatePricingDto) {
+    /**
+     * 实时计算定价矩阵
+     * @param allowedShopIds 数据范围限定：非空时链接必须属于可见店铺（越权按 404 处理）
+     */
+    async calculateMatrix(
+        dto: CalculatePricingDto,
+        allowedShopIds?: string[],
+    ) {
         const taxRate = dto.taxRate ?? 0;
         const divisor =
             1 - dto.commissionRate - taxRate;
@@ -54,6 +59,7 @@ export class PricingService {
 
         const skus = await this.getSkusByLink(
             dto.linkId,
+            allowedShopIds,
         );
 
         return {
@@ -90,41 +96,6 @@ export class PricingService {
                 };
             }),
         };
-    }
-
-    async analyzeCommission(
-        dto: CommissionAnalysisDto,
-    ) {
-        const skus = await this.getSkusByLink(
-            dto.linkId,
-        );
-        const skuMap = new Map(
-            skus.map((s) => [s.id, s]),
-        );
-
-        return dto.sellingPrices.map((item) => {
-            const sku = skuMap.get(item.skuId);
-            if (!sku) return null;
-
-            const cost = Number(sku.totalCost || 0);
-            const sp = item.price;
-            const grossProfit = sp - cost;
-            const breakEven = sp > 0
-                ? this.round4(1 - cost / sp)
-                : 0;
-
-            return {
-                skuId: sku.id,
-                skuName: sku.name,
-                skuCost: this.round4(cost),
-                sellingPrice: sp,
-                grossProfit: this.round2(grossProfit),
-                grossProfitRate: sp > 0
-                    ? this.round4(grossProfit / sp)
-                    : 0,
-                breakEvenCommission: breakEven,
-            };
-        }).filter(Boolean);
     }
 
     // ==================== 方案 CRUD ====================
@@ -176,6 +147,12 @@ export class PricingService {
                         dto.talentCommissionRate
                             ?? undefined,
                     remark: dto.remark,
+                    refundRate: dto.refundRate,
+                    talentAdEnabled:
+                        dto.talentAdEnabled ?? false,
+                    talentAdCommissionRate:
+                        dto.talentAdCommissionRate,
+                    targetRoi: dto.targetRoi,
                     costSnapshot,
                     createdBy: userId,
                     updatedBy: userId,
@@ -185,45 +162,6 @@ export class PricingService {
 
         this.logger.log(
             `定价方案创建: ${plan.name}`,
-        );
-        return plan;
-    }
-
-    async updatePlan(
-        id: string,
-        dto: UpdatePricingPlanDto,
-        userId: string,
-        allowedShopIds?: string[],
-    ) {
-        await this.findPlanById(id, allowedShopIds);
-
-        const updateData: any = {
-            updatedBy: userId,
-        };
-        if (dto.name !== undefined) {
-            updateData.name = dto.name;
-        }
-        if (dto.selectedPrices !== undefined) {
-            updateData.selectedPrices =
-                dto.selectedPrices;
-        }
-        if (dto.talentCommissionRate !== undefined) {
-            updateData.talentCommissionRate =
-                dto.talentCommissionRate;
-        }
-        if (dto.remark !== undefined) {
-            updateData.remark = dto.remark;
-        }
-
-        const plan =
-            await this.prisma.pricingPlan.update({
-                where: { id },
-                data: updateData,
-                include: PLAN_INCLUDE,
-            });
-
-        this.logger.log(
-            `定价方案更新: ${plan.name}`,
         );
         return plan;
     }

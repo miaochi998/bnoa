@@ -2,7 +2,6 @@ import {
     Controller,
     Get,
     Post,
-    Patch,
     Delete,
     Body,
     Param,
@@ -33,9 +32,7 @@ import {
 } from '../role/field-permission.service';
 import {
     CalculatePricingDto,
-    CommissionAnalysisDto,
     SavePricingPlanDto,
-    UpdatePricingPlanDto,
     PricingPlanQueryDto,
 } from './dto/pricing.dto';
 
@@ -56,6 +53,10 @@ const PRICING_FIELD_MAP: FieldKeyMapping[] = [
     { field: 'talentCommissionRate', key: 'talentCommissionRate' },
     { field: 'selectedPrices', key: 'selectedPrices' },
     { field: 'skuSummaries', key: 'skuSummaries' },
+    { field: 'refundRate', key: 'refundRate' },
+    { field: 'talentAdEnabled', key: 'talentAdEnabled' },
+    { field: 'talentAdCommissionRate', key: 'talentAdCommissionRate' },
+    { field: 'targetRoi', key: 'targetRoi' },
     { field: 'remark', key: 'remark' },
 ];
 
@@ -135,20 +136,11 @@ export class PricingController {
     @ApiOperation({ summary: '实时计算定价矩阵' })
     async calculateMatrix(
         @Body() dto: CalculatePricingDto,
+        @CurrentUser() user: UserPayload,
     ) {
+        const allowedShopIds = await this.resolveShopIds(user);
         return this.pricingService
-            .calculateMatrix(dto);
-    }
-
-    @Post('commission-analysis')
-    @Permissions('pricing:view')
-    @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: '佣金分析' })
-    async analyzeCommission(
-        @Body() dto: CommissionAnalysisDto,
-    ) {
-        return this.pricingService
-            .analyzeCommission(dto);
+            .calculateMatrix(dto, allowedShopIds);
     }
 
     // ========== 方案 CRUD ==========
@@ -246,33 +238,6 @@ export class PricingController {
         }
         return this.pricingService.savePlan(
             safe as SavePricingPlanDto,
-            user.sub,
-            allowedShopIds,
-        );
-    }
-
-    @Patch('plans/:id')
-    @Permissions('pricing:update')
-    @HttpCode(HttpStatus.OK)
-    @ApiOperation({ summary: '更新定价方案' })
-    async updatePlan(
-        @Param('id') id: string,
-        @Body() dto: UpdatePricingPlanDto,
-        @CurrentUser() user: UserPayload,
-    ) {
-        const allowedShopIds = await this.resolveShopIds(user);
-        const state = await this.resolveFields(user);
-        const safe = this.fieldPermissionService.stripUneditableFields(
-            dto as any,
-            PRICING_FIELD_MAP,
-            state,
-        );
-        if (Object.keys(safe).length === 0) {
-            throw new ForbiddenException('没有定价方案字段的编辑权限');
-        }
-        return this.pricingService.updatePlan(
-            id,
-            safe as UpdatePricingPlanDto,
             user.sub,
             allowedShopIds,
         );
