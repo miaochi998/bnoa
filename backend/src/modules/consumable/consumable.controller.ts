@@ -408,7 +408,9 @@ export class ConsumableSupplierController {
             CONSUMABLE_SUPPLIER_FIELD_MAP,
             state,
         );
-        if (!safe.name || !safe.code) {
+        // 创建必填字段只有「名称」：编码（code）由服务端 generateCode 自动生成，
+        // 不在 CreateConsumableSupplierDto 里、也不允许前端传入，不能参与必填校验
+        if (!safe.name) {
             throw new ForbiddenException('创建耗材供应商所需的必填字段没有编辑权限');
         }
         return this.consumableService.createSupplier(
