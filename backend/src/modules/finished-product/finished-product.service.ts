@@ -8,6 +8,7 @@ import {
     BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../config/prisma.service';
+import { mergeReorderIds } from '../../common/utils/reorder.util';
 import {
     QueryFinishedProductDto,
     CreateFinishedProductDto,
@@ -956,19 +957,21 @@ export class FinishedProductService {
     }
 
     async reorderFinishedProducts(ids: string[]) {
-        if (ids.length === 0) return;
-
-        const current = await this.prisma.finishedProduct.findMany({
-            where: { id: { in: ids } },
-            select: { sortOrder: true },
+        if (!ids?.length) return;
+        const all = await this.prisma.finishedProduct.findMany({
+            where: { deletedAt: null },
+            select: { id: true },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         });
-        const minOrder = Math.min(...current.map((r) => r.sortOrder));
-
+        const merged = mergeReorderIds(
+            all.map((r) => r.id),
+            ids,
+        );
         await this.prisma.$transaction(
-            ids.map((id, index) =>
+            merged.map((id, index) =>
                 this.prisma.finishedProduct.update({
                     where: { id },
-                    data: { sortOrder: minOrder + index },
+                    data: { sortOrder: index },
                 }),
             ),
         );

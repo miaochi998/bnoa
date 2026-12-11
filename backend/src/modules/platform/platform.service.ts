@@ -5,6 +5,7 @@ import {
     ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../../config/prisma.service';
+import { mergeReorderIds } from '../../common/utils/reorder.util';
 import {
     CreatePlatformDto,
     UpdatePlatformDto,
@@ -162,16 +163,21 @@ export class PlatformService {
     // ========== 排序管理 ==========
 
     async reorderPlatforms(ids: string[]) {
-        const maxOrder = await this.prisma.platform.aggregate({
-            _max: { sortOrder: true },
+        if (!ids?.length) return;
+        const all = await this.prisma.platform.findMany({
+            where: { deletedAt: null },
+            select: { id: true },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         });
-        const baseOrder = (maxOrder._max.sortOrder ?? 0) + 1;
-
+        const merged = mergeReorderIds(
+            all.map((r) => r.id),
+            ids,
+        );
         await this.prisma.$transaction(
-            ids.map((id, index) =>
+            merged.map((id, index) =>
                 this.prisma.platform.update({
                     where: { id },
-                    data: { sortOrder: baseOrder + index },
+                    data: { sortOrder: index },
                 }),
             ),
         );

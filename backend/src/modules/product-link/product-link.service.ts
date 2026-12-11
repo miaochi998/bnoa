@@ -5,6 +5,7 @@ import {
     ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../../config/prisma.service';
+import { mergeReorderIds } from '../../common/utils/reorder.util';
 import {
     QueryProductLinkDto,
     CreateProductLinkDto,
@@ -285,16 +286,22 @@ export class ProductLinkService {
             }
         }
 
-        const maxOrder = await this.prisma.productLink.aggregate({
-            _max: { sortOrder: true },
+        // 拖拽只调整组内顺序、不把整组挪到末尾（详见 common/utils/reorder.util）
+        const all = await this.prisma.productLink.findMany({
+            where: { deletedAt: null },
+            select: { id: true },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         });
-        let baseOrder = (maxOrder._max.sortOrder ?? 0) + 1;
+        const merged = mergeReorderIds(
+            all.map((r) => r.id),
+            ids,
+        );
 
         await this.prisma.$transaction(
-            ids.map((id, index) =>
+            merged.map((id, index) =>
                 this.prisma.productLink.update({
                     where: { id },
-                    data: { sortOrder: baseOrder + index },
+                    data: { sortOrder: index },
                 }),
             ),
         );

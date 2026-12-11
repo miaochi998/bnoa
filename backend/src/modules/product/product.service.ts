@@ -5,6 +5,7 @@ import {
     ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../../config/prisma.service';
+import { mergeReorderIds } from '../../common/utils/reorder.util';
 import { CostRecalcService } from '../cost/cost-recalc.service';
 import {
     CreateProductDto,
@@ -190,16 +191,21 @@ export class ProductService {
     }
 
     async reorderProducts(ids: string[]) {
-        const maxOrder = await this.prisma.product.aggregate({
-            _max: { sortOrder: true },
+        if (!ids?.length) return;
+        const all = await this.prisma.product.findMany({
+            where: { deletedAt: null },
+            select: { id: true },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         });
-        let baseOrder = (maxOrder._max.sortOrder ?? 0) + 1;
-
+        const merged = mergeReorderIds(
+            all.map((r) => r.id),
+            ids,
+        );
         await this.prisma.$transaction(
-            ids.map((id, index) =>
+            merged.map((id, index) =>
                 this.prisma.product.update({
                     where: { id },
-                    data: { sortOrder: baseOrder + index },
+                    data: { sortOrder: index },
                 }),
             ),
         );

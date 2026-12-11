@@ -357,12 +357,14 @@ export default function SkusPage() {
             newIndex,
         );
 
-        // 同步扁平列表：保持同组槽位，仅写入组内新顺序
+        // 同步扁平列表：组在扁平数组中的「槽位区间」保持不变，
+        // 按新顺序把组内 SKU 依次填回这些槽位。
+        // ⚠️ 旧写法 `byId[item.id]` 每个槽位取回的都是原来那个对象（恒等映射），
+        // 新顺序被丢弃 → 界面看起来拖拽无效（但后端已保存，刷新才变）。
         const groupIdSet = new Set(group.skus.map((s) => s.id));
-        const byId: Record<string, Sku> = {};
-        newGroupSkus.forEach((s) => { byId[s.id] = s; });
+        let cursor = 0;
         const newSkus = skus.map((item) =>
-            groupIdSet.has(item.id) ? byId[item.id] : item
+            groupIdSet.has(item.id) ? newGroupSkus[cursor++] : item
         );
         setSkus(newSkus);
         setSkuGroups(groupSkusByLink(newSkus));

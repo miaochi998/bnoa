@@ -5,6 +5,7 @@ import {
     BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../../config/prisma.service';
+import { mergeReorderIds } from '../../common/utils/reorder.util';
 import { ExpressService } from '../express/express.service';
 import {
     CreateSkuDto,
@@ -866,21 +867,28 @@ export class SkuService {
             }
         }
 
-        // ⚠️ 组内相对排序：以这批 SKU 当前最小的 sortOrder 为基准重新编号。
-        // 旧实现用「全表 max+1」当基准，会把被拖拽的整组挪到全局末尾：
-        // 分组视图按「前 N 条」加载时该组会直接消失（看似数据丢失）。
-        // 拖拽只应改变组内先后，不应改变该组在全局中的位置。
-        const agg = await this.prisma.sku.aggregate({
-            where: { id: { in: ids } },
-            _min: { sortOrder: true },
+        // 全局 rank 置换（排序键与列表一致：链接优先、组内 sortOrder）：
+        // 拖拽只改变组内先后，不改变该组在全局列表中的位置；并把整表
+        // sortOrder 归一化为 0..N-1，保证刷新/分页后顺序稳定。
+        const all = await this.prisma.sku.findMany({
+            where: { deletedAt: null },
+            select: { id: true },
+            orderBy: [
+                { productLink: { sortOrder: 'asc' } },
+                { productLink: { createdAt: 'desc' } },
+                { sortOrder: 'asc' },
+                { createdAt: 'desc' },
+            ],
         });
-        const baseOrder = agg._min.sortOrder ?? 0;
-
+        const merged = mergeReorderIds(
+            all.map((r) => r.id),
+            ids,
+        );
         await this.prisma.$transaction(
-            ids.map((id, index) =>
+            merged.map((id, index) =>
                 this.prisma.sku.update({
                     where: { id },
-                    data: { sortOrder: baseOrder + index },
+                    data: { sortOrder: index },
                 }),
             ),
         );
