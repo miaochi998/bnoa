@@ -123,6 +123,8 @@ export class PricingService {
                 name: true,
                 totalCost: true,
             },
+            // 与 SKU 管理页同一顺序（页面内拖拽排序后的顺序）
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         });
         const costSnapshot = {
             savedAt: new Date().toISOString(),
@@ -292,6 +294,8 @@ export class PricingService {
                     totalCost: true,
                     linkId: true,
                 },
+                // 与 SKU 管理页同一顺序（页面内拖拽排序后的顺序）
+                orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
             });
 
         const skusByLink = new Map<string, typeof allSkus>();
@@ -422,6 +426,8 @@ export class PricingService {
                 name: true,
                 totalCost: true,
             },
+            // 与 SKU 管理页同一顺序（页面内拖拽排序后的顺序）
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         });
         const costSnapshot = {
             savedAt: new Date().toISOString(),
@@ -517,7 +523,8 @@ export class PricingService {
                     },
                 },
             },
-            orderBy: { createdAt: 'asc' },
+            // 与 SKU 管理页同一顺序（页面内拖拽排序后的顺序）
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         });
     }
 
