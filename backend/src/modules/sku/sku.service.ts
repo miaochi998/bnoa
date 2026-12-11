@@ -738,7 +738,16 @@ export class SkuService {
                 where,
                 skip,
                 take: pageSize,
-                orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
+                // ⚠️ 分组展示的排序基准：先按「所属链接」的排序（与链接管理页一致），
+                // 再排组内 SKU。SKU.sortOrder 只是**组内相对序号**，不能单独当全局
+                // 排序键 —— 历史「拖拽排序」实现把它写成了全局 max+1 的绝对序号
+                // （如某组整组变成 43~48），只按它排序会让该组被挤出第一页而"消失"。
+                orderBy: [
+                    { productLink: { sortOrder: 'asc' } },
+                    { productLink: { createdAt: 'desc' } },
+                    { sortOrder: 'asc' },
+                    { createdAt: 'desc' },
+                ],
                 include: SKU_INCLUDE,
             }),
             this.prisma.sku.count({ where }),
@@ -843,6 +852,7 @@ export class SkuService {
      * @param allowedShopIds 数据范围限定：非空时全部目标 SKU 都必须可见（否则整体拒绝）
      */
     async reorderSkus(ids: string[], allowedShopIds?: string[]) {
+        if (!ids?.length) return;
         if (allowedShopIds) {
             const owned = await this.prisma.sku.count({
                 where: {
@@ -856,10 +866,15 @@ export class SkuService {
             }
         }
 
-        const maxOrder = await this.prisma.sku.aggregate({
-            _max: { sortOrder: true },
+        // ⚠️ 组内相对排序：以这批 SKU 当前最小的 sortOrder 为基准重新编号。
+        // 旧实现用「全表 max+1」当基准，会把被拖拽的整组挪到全局末尾：
+        // 分组视图按「前 N 条」加载时该组会直接消失（看似数据丢失）。
+        // 拖拽只应改变组内先后，不应改变该组在全局中的位置。
+        const agg = await this.prisma.sku.aggregate({
+            where: { id: { in: ids } },
+            _min: { sortOrder: true },
         });
-        let baseOrder = (maxOrder._max.sortOrder ?? 0) + 1;
+        const baseOrder = agg._min.sortOrder ?? 0;
 
         await this.prisma.$transaction(
             ids.map((id, index) =>

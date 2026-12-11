@@ -173,7 +173,9 @@ export default function SkusPage() {
     const [linkId, setLinkId] = useState('all');
     const [status, setStatus] = useState('all');
     const [page, setPage] = useState(1);
-    const [pageSize] = useState(10);
+    // 分组视图需要完整数据：一次加载足够多的 SKU 再按链接分组。
+    // 旧值 100 会在 SKU 超过 100 条时把部分链接的分组整个藏在「第一页」之外。
+    const [pageSize] = useState(1000);
     const [total, setTotal] = useState(0);
     const [links, setLinks] = useState<LinkOption[]>([]);
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -234,7 +236,7 @@ export default function SkusPage() {
                 status: status === 'all'
                     ? undefined : status,
                 page,
-                pageSize: 100, // 获取更多数据用于分组展示
+                pageSize,
             });
             const skuList = data.list || [];
             setSkus(skuList);

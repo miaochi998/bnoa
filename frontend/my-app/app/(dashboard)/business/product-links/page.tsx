@@ -256,7 +256,7 @@ export default function ProductLinkPage() {
                 try {
                     const data = await apiClient.getSkus({
                         linkId,
-                        pageSize: 100, // 获取足够多的SKU
+                        pageSize: 1000, // 单个链接的完整 SKU 列表（与 SKU 管理页分组口径一致）
                     });
                     setExpandedSkus((prev) => ({
                         ...prev,
