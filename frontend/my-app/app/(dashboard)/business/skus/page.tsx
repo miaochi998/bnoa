@@ -43,6 +43,7 @@ import {
 import { DictTag } from '@/components/shared/DictTag';
 import { SkuForm } from './components/SkuForm';
 import { SkuCompositionDialog } from '@/components/business/SkuCompositionDialog';
+import { PlatformItemInfo } from '@/components/business/PlatformItemInfo';
 import { PermissionGate } from '@/components/PermissionGate';
 import { EditableCell } from '@/components/shared/EditableCell';
 import { useFieldPermissions } from '@/lib/hooks/useFieldPermissions';
@@ -68,6 +69,8 @@ import { CSS } from '@dnd-kit/utilities';
 interface LinkOption {
     id: string;
     name: string;
+    platformItemId?: string | null;
+    platformUrl?: string | null;
     shop?: {
         id: string;
         name: string;
@@ -107,6 +110,8 @@ interface SkuGroup {
     linkId: string;
     linkName: string;
     shopName: string;
+    platformItemId: string | null;
+    platformUrl: string | null;
     skus: Sku[];
     stats: {
         total: number;
@@ -165,6 +170,8 @@ function SortableRow({
 
 export default function SkusPage() {
     const fp = useFieldPermissions('sku');
+    // 链接上的「平台商品ID / 平台链接URL」属于链接管理模块的字段权限
+    const linkFp = useFieldPermissions('product-link');
     const [skus, setSkus] = useState<Sku[]>([]);
     const [skuGroups, setSkuGroups] = useState<SkuGroup[]>([]);
     const [loading, setLoading] = useState(true);
@@ -211,6 +218,8 @@ export default function SkusPage() {
                     shopName: sku.link?.shop?.platform?.name && sku.link?.shop?.name
                         ? `${sku.link.shop.platform.name} - ${sku.link.shop.name}`
                         : '',
+                    platformItemId: sku.link?.platformItemId ?? null,
+                    platformUrl: sku.link?.platformUrl ?? null,
                     skus: [],
                     stats: { total: 0, enabled: 0, disabled: 0 },
                 };
@@ -539,6 +548,12 @@ export default function SkusPage() {
                                                     {group.shopName}
                                                 </span>
                                             )}
+                                            <PlatformItemInfo
+                                                itemId={group.platformItemId}
+                                                url={group.platformUrl}
+                                                canViewId={linkFp.canView('platformItemId')}
+                                                canViewUrl={linkFp.canView('platformUrl')}
+                                            />
                                         </div>
                                         <div className="flex items-center gap-4 text-sm">
                                             <span className="text-[#8e8e8e]">

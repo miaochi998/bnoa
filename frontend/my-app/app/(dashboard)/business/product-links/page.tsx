@@ -45,7 +45,6 @@ import {
     Trash2,
     Loader2,
     Search,
-    ExternalLink,
     ChevronLeft,
     ChevronRight,
     ChevronDown,
@@ -55,6 +54,7 @@ import {
 import { ProductLinkForm } from './components/ProductLinkForm';
 import { PermissionGate } from '@/components/PermissionGate';
 import { SkuCompositionDialog } from '@/components/business/SkuCompositionDialog';
+import { PlatformItemInfo } from '@/components/business/PlatformItemInfo';
 import { SortableTable } from '@/components/shared/SortableTable';
 import { usePermissionStore } from '@/lib/stores/permission-store';
 
@@ -436,17 +436,6 @@ export default function ProductLinkPage() {
                                             <span className="font-medium truncate">
                                                 {fp.canView('name') ? (link.name ?? '') : '******'}
                                             </span>
-                                            {fp.canView('platformUrl') && link.platformUrl && (
-                                                <a
-                                                    href={link.platformUrl}
-                                                    target="_blank"
-                                                    rel="noreferrer"
-                                                    className="text-primary hover:text-primary/80 shrink-0"
-                                                    onClick={(e) => e.stopPropagation()}
-                                                >
-                                                    <ExternalLink className="w-3.5 h-3.5" />
-                                                </a>
-                                            )}
                                             {fp.canView('shopId') && (
                                             <span className="text-sm text-muted-foreground shrink-0">
                                                 {link.shop?.platform?.name && link.shop?.name
@@ -454,6 +443,12 @@ export default function ProductLinkPage() {
                                                     : '-'}
                                             </span>
                                             )}
+                                            <PlatformItemInfo
+                                                itemId={link.platformItemId}
+                                                url={link.platformUrl}
+                                                canViewId={fp.canView('platformItemId')}
+                                                canViewUrl={fp.canView('platformUrl')}
+                                            />
                                         </div>
                                         <div className="flex items-center gap-4 shrink-0">
                                             {link.skuStats && (

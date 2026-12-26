@@ -19,6 +19,8 @@ const SKU_INCLUDE = {
             id: true,
             name: true,
             status: true,
+            platformItemId: true,
+            platformUrl: true,
             shop: {
                 select: {
                     id: true,

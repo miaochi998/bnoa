@@ -126,6 +126,36 @@ export class SkuController {
         return Array.isArray(node) ? node.map(scrub) : scrub(node);
     }
 
+    /**
+     * 关联链接内嵌的「平台商品ID / 平台链接URL」按链接管理的字段权限脱敏
+     * （SKU_FIELD_MAP 只负责 SKU 自身字段；link 是内嵌对象，
+     * 若不单独处理，把 product-link 的这两个字段配成不可见的角色
+     * 仍可从 SKU 列表读到它们）
+     */
+    private async stripNestedLinkFields(
+        node: any,
+        user: UserPayload,
+    ): Promise<any> {
+        const linkState = await this.fieldPermissionService.resolve(
+            user.sub,
+            'product-link',
+            user.roles ?? [],
+        );
+        const scrub = (sku: any) => {
+            const link = sku?.link;
+            if (link && typeof link === 'object') {
+                if (!linkState.canView.has('platformItemId')) {
+                    delete link.platformItemId;
+                }
+                if (!linkState.canView.has('platformUrl')) {
+                    delete link.platformUrl;
+                }
+            }
+            return sku;
+        };
+        return Array.isArray(node) ? node.map(scrub) : scrub(node);
+    }
+
     // ========== 辅助接口 ==========
 
     @Get('select/links')
@@ -163,7 +193,10 @@ export class SkuController {
         );
         return {
             ...result,
-            list: await this.stripNestedFinishedProductCost(list, user),
+            list: await this.stripNestedLinkFields(
+                await this.stripNestedFinishedProductCost(list, user),
+                user,
+            ),
         };
     }
 
@@ -182,7 +215,10 @@ export class SkuController {
             SKU_FIELD_MAP,
             state,
         );
-        return this.stripNestedFinishedProductCost(stripped, user);
+        return this.stripNestedLinkFields(
+            await this.stripNestedFinishedProductCost(stripped, user),
+            user,
+        );
     }
 
     @Get(':id/composition')
