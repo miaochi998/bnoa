@@ -33,6 +33,7 @@ import {
  */
 const SHOP_FIELD_MAP: FieldKeyMapping[] = [
   { field: 'name', key: 'name' },
+  { field: 'platformShopId', key: 'platformShopId' },
   { field: 'platformId', key: 'platformId' },
   { field: 'status', key: 'status' },
   { field: 'managerId', key: 'managerId' },

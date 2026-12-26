@@ -55,10 +55,11 @@ export class ShopService {
         const where: any = { deletedAt: null };
 
         if (keyword) {
-            where.name = {
-                contains: keyword,
-                mode: 'insensitive',
-            };
+            // 关键词同时匹配店铺名称与店铺ID
+            where.OR = [
+                { name: { contains: keyword, mode: 'insensitive' } },
+                { platformShopId: { contains: keyword, mode: 'insensitive' } },
+            ];
         }
 
         if (platformId) {

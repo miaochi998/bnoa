@@ -2524,7 +2524,7 @@ class ApiClient {
   /**
    * 创建店铺
    */
-  async createShop(data: { name: string; platformId: string; managerId: string; status?: string; remark?: string }): Promise<any> {
+  async createShop(data: { name: string; platformId: string; managerId: string; platformShopId?: string; status?: string; remark?: string }): Promise<any> {
     const response = await this.request<any>(`/business/shops`, {
       method: 'POST',
       body: JSON.stringify(data),
@@ -2535,7 +2535,7 @@ class ApiClient {
   /**
    * 更新店铺
    */
-  async updateShop(id: string, data: { name?: string; platformId?: string; managerId?: string; status?: string; remark?: string }): Promise<any> {
+  async updateShop(id: string, data: { name?: string; platformId?: string; managerId?: string; platformShopId?: string; status?: string; remark?: string }): Promise<any> {
     const response = await this.request<any>(`/business/shops/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(data),

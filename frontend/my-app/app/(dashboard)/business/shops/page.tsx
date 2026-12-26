@@ -57,6 +57,7 @@ interface Shop {
     id: string;
     name: string;
     platformId: string;
+    platformShopId: string | null;
     platform?: {
         id: string;
         name: string;
@@ -92,6 +93,7 @@ const LIST_GRID = 'grid-cols-[minmax(0,1.2fr)_150px_180px_120px_minmax(0,1fr)_14
 const defaultForm = {
     name: '',
     platformId: '',
+    platformShopId: '',
     managerId: '',
     status: 'ACTIVE',
     remark: '',
@@ -135,6 +137,7 @@ export default function ShopPage() {
     // 使用内联样式而非 Tailwind 动态类名（动态拼接的类名不会被 Tailwind 编译）
     const listGrid = useMemo(() => {
         const cols = ['minmax(0,1.2fr)']; // 店铺名称
+        if (fp.canView('platformShopId')) cols.push('150px'); // 店铺ID
         if (fp.canView('platformId')) cols.push('150px');
         if (fp.canView('managerId')) cols.push('180px');
         if (fp.canView('status')) cols.push('120px');
@@ -202,6 +205,7 @@ export default function ShopPage() {
         setForm({
             name: shop.name,
             platformId: shop.platformId,
+            platformShopId: shop.platformShopId || '',
             managerId: shop.managerId,
             status: shop.status,
             remark: shop.remark || '',
@@ -210,12 +214,18 @@ export default function ShopPage() {
     };
 
     const handleSave = async () => {
+        const shopIdValue = (form.platformShopId || '').trim();
+        if (shopIdValue && !/^[A-Za-z0-9]+$/.test(shopIdValue)) {
+            alert('店铺ID只能包含字母和数字（大小写均可），不能包含特殊字符');
+            return;
+        }
         try {
             setSaving(true);
+            const submitData = { ...form, platformShopId: shopIdValue };
             if (editingShop) {
-                await apiClient.updateShop(editingShop.id, form);
+                await apiClient.updateShop(editingShop.id, submitData);
             } else {
-                await apiClient.createShop(form);
+                await apiClient.createShop(submitData);
             }
             setDialogOpen(false);
             fetchShops();
@@ -279,14 +289,22 @@ export default function ShopPage() {
     // 列表内联编辑字段
     const handleUpdateField = async (
         id: string,
-        field: 'name' | 'platformId' | 'managerId' | 'status' | 'remark',
+        field: 'name' | 'platformShopId' | 'platformId' | 'managerId' | 'status' | 'remark',
         newValue: string,
     ) => {
         try {
-            // 备注为空时清空为 null
-            const finalValue = field === 'remark' ? (newValue || null) : newValue;
+            // 店铺ID：只允许字母和数字（大小写均可），其它字符直接剔除
+            if (field === 'platformShopId') {
+                newValue = (newValue || '').trim().replace(/[^A-Za-z0-9]/g, '');
+            }
+            // 备注/店铺ID为空时清空为 null
+            const finalValue =
+                field === 'remark' || field === 'platformShopId'
+                    ? (newValue || null)
+                    : newValue;
             const payload = { [field]: finalValue } as {
                 name?: string;
+                platformShopId?: string;
                 platformId?: string;
                 managerId?: string;
                 status?: string;
@@ -349,7 +367,7 @@ export default function ShopPage() {
                         <div className="relative flex-1 max-w-sm">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                             <Input
-                                placeholder="搜索店铺名称..."
+                                placeholder="搜索店铺名称/店铺ID..."
                                 value={keyword}
                                 onChange={(e) => setKeyword(e.target.value)}
                                 className="pl-9"
@@ -392,6 +410,7 @@ export default function ShopPage() {
                                     style={{ gridTemplateColumns: listGrid }}
                                 >
                                     {fp.canView('name') && <div>店铺名称</div>}
+                                    {fp.canView('platformShopId') && <div>店铺ID</div>}
                                     {fp.canView('platformId') && <div>所属平台</div>}
                                     {fp.canView('managerId') && <div>负责人（用户）</div>}
                                     {fp.canView('status') && <div>状态</div>}
@@ -424,6 +443,21 @@ export default function ShopPage() {
                                                     value={item.name}
                                                     onSave={(v) => handleUpdateField(item.id, 'name', v)}
                                                     placeholder="店铺名称"
+                                                    maxLength={100}
+                                                />
+                                            </PermissionGate>
+                                        </div>
+                                        )}
+                                        {fp.canView('platformShopId') && (
+                                        <div className="min-w-0">
+                                            <PermissionGate
+                                                permission={fp.canEdit('platformShopId') ? 'shop:update' : 'shop:__disabled__'}
+                                                fallback={<span>{item.platformShopId || '-'}</span>}
+                                            >
+                                                <EditableCell
+                                                    value={item.platformShopId || ''}
+                                                    onSave={(v) => handleUpdateField(item.id, 'platformShopId', v)}
+                                                    placeholder="店铺ID"
                                                     maxLength={100}
                                                 />
                                             </PermissionGate>
@@ -584,6 +618,24 @@ export default function ShopPage() {
                                     ))}
                                 </SelectContent>
                             </Select>
+                        </div>
+                        <div className="space-y-2">
+                            <Label>店铺ID</Label>
+                            <Input
+                                value={form.platformShopId}
+                                onChange={(e) =>
+                                    setForm({
+                                        ...form,
+                                        // 仅允许字母和数字（大小写均可），特殊字符自动过滤
+                                        platformShopId: e.target.value.replace(/[^A-Za-z0-9]/g, ''),
+                                    })
+                                }
+                                placeholder="平台后台的店铺ID（仅字母和数字）"
+                                maxLength={100}
+                            />
+                            <p className="text-xs text-muted-foreground">
+                                不同平台格式不同（纯数字或数字+字母），仅允许字母和数字，大小写均可
+                            </p>
                         </div>
                         <div className="space-y-2">
                             <Label>负责人（用户） *</Label>

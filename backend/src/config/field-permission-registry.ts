@@ -157,6 +157,7 @@ export const FIELD_PERMISSION_REGISTRY: FieldPermissionDefinition[] = [
   // ===================== 店铺管理 =====================
   // 基本信息
   { module: 'shop', field: 'name', name: '店铺名称', group: '基本信息', editable: true, defaultVisible: true },
+  { module: 'shop', field: 'platformShopId', name: '店铺ID', group: '基本信息', editable: true, defaultVisible: true, note: '平台侧店铺ID，仅允许字母和数字' },
   { module: 'shop', field: 'platformId', name: '所属平台', group: '基本信息', editable: true, defaultVisible: true },
   { module: 'shop', field: 'status', name: '状态', group: '基本信息', editable: true, defaultVisible: true },
   { module: 'shop', field: 'managerId', name: '店铺负责人', group: '基本信息', editable: true, defaultVisible: true, note: '决定「只看自己负责的店铺」的数据范围归属' },
