@@ -23,7 +23,29 @@ interface SimpleImageUploaderProps {
   className?: string;
   placeholder?: string;
   returnFileId?: boolean; // 是否返回 fileId 而不是 URL
+  maxWidth?: number; // 最大宽度（px）；超过则在服务端压缩，不传则用系统全局压缩配置
+  maxHeight?: number; // 最大高度（px）
 }
+
+/** 规范化为标准 MIME：image/svg → image/svg+xml、image/jpg → image/jpeg */
+function normalizeMime(type: string): string {
+  const t = type.trim().toLowerCase();
+  if (t === 'image/svg') return 'image/svg+xml';
+  if (t === 'image/jpg') return 'image/jpeg';
+  return t;
+}
+
+/** MIME → 允许的扩展名（file.type 为空或非标准时按扩展名兜底） */
+const ACCEPT_EXTENSIONS: Record<string, string[]> = {
+  'image/jpeg': ['jpg', 'jpeg'],
+  'image/png': ['png'],
+  'image/webp': ['webp'],
+  'image/gif': ['gif'],
+  'image/bmp': ['bmp'],
+  'image/svg+xml': ['svg'],
+  'image/avif': ['avif'],
+  'image/tiff': ['tif', 'tiff'],
+};
 
 export function SimpleImageUploader({
   value,
@@ -36,11 +58,18 @@ export function SimpleImageUploader({
   className,
   placeholder = '点击或拖拽上传图片',
   returnFileId = false,
+  maxWidth,
+  maxHeight,
 }: SimpleImageUploaderProps) {
   const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const normalizedAccept = accept
+    .split(',')
+    .map((t) => normalizeMime(t))
+    .join(',');
 
   /**
    * 验证文件
@@ -48,12 +77,20 @@ export function SimpleImageUploader({
   const validateFile = useCallback(
     (file: File): string | null => {
       // 检查文件类型
-      const acceptedTypes = accept.split(',').map((t) => t.trim());
-      const isAccepted = acceptedTypes.some(
-        (type) =>
-          type === file.type ||
-          (type.endsWith('/*') && file.type.startsWith(type.slice(0, -1))),
-      );
+      const acceptedTypes = normalizedAccept
+        .split(',')
+        .map((t) => t.trim());
+      const fileType = normalizeMime(file.type);
+      const fileExt = (file.name.split('.').pop() || '').toLowerCase();
+      const isAccepted = acceptedTypes.some((type) => {
+        if (!type) return false;
+        if (type.endsWith('/*')) {
+          return fileType.startsWith(type.slice(0, -1));
+        }
+        if (fileType === type) return true;
+        const exts = ACCEPT_EXTENSIONS[type];
+        return exts ? exts.includes(fileExt) : false;
+      });
       if (!isAccepted) {
         return '不支持的文件类型';
       }
@@ -65,7 +102,7 @@ export function SimpleImageUploader({
 
       return null;
     },
-    [accept, maxSize],
+    [normalizedAccept, maxSize],
   );
 
   /**
@@ -77,7 +114,14 @@ export function SimpleImageUploader({
         setIsUploading(true);
         setError(null);
 
-        const result = await apiClient.uploadSingleFile(file, folderId, undefined, realFolderId, storageMode);
+        const result = await apiClient.uploadSingleFile(
+          file,
+          folderId,
+          undefined,
+          realFolderId,
+          storageMode,
+          { maxWidth, maxHeight },
+        );
 
         if (returnFileId && result.fileId) {
           // 返回 fileId
@@ -96,7 +140,7 @@ export function SimpleImageUploader({
         setIsUploading(false);
       }
     },
-    [folderId, realFolderId, storageMode, onChange, returnFileId],
+    [folderId, realFolderId, storageMode, onChange, returnFileId, maxWidth, maxHeight],
   );
 
   /**
@@ -174,13 +218,32 @@ export function SimpleImageUploader({
     [onChange],
   );
 
-  // 构建图片URL（如果value是fileId，则构建代理URL）
-  // 后端代理接口: /api/v1/public/files/${fileId}/preview（需登录，URL 自带 token）
-  const imageUrl = value?.startsWith('http')
-    ? value
-    : value
-      ? getFilePreviewUrl(value)
-      : '';
+  // 构建图片URL：
+  //   - fileId → 代理URL（需登录，URL 自带 token）；
+  //   - 历史数据里存在旧版上传返回的绝对 URL（.../public/files/<id>/preview，
+  //     生产上指向内网地址，https 页面会被拦截）→ 提取 fileId 走代理 URL；
+  //   - 其它 http/data/blob 地址原样使用。
+  const imageUrl = (() => {
+    if (!value) return '';
+    const proxyMatch = value.match(
+      /\/public\/files\/([0-9a-fA-F-]{36})\/(?:preview|thumbnail)/,
+    );
+    if (
+      proxyMatch &&
+      !value.startsWith('data:') &&
+      !value.startsWith('blob:')
+    ) {
+      return getFilePreviewUrl(proxyMatch[1]);
+    }
+    if (
+      value.startsWith('http') ||
+      value.startsWith('data:') ||
+      value.startsWith('blob:')
+    ) {
+      return value;
+    }
+    return getFilePreviewUrl(value);
+  })();
 
   // 已上传状态
   if (value) {
@@ -221,7 +284,7 @@ export function SimpleImageUploader({
         <input
           ref={inputRef}
           type="file"
-          accept={accept}
+          accept={normalizedAccept}
           onChange={handleFileChange}
           className="hidden"
         />
@@ -258,9 +321,9 @@ export function SimpleImageUploader({
               </div>
               <div className="text-center">
                 <p className="text-xs font-medium">{placeholder}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">
-                  支持 {accept.replace(/image\//g, '').replace(/,/g, '、')}，最大 {maxSize}MB
-                </p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5">
+                    支持 {normalizedAccept.replace(/image\//g, '').replace(/,/g, '、')}，最大 {maxSize}MB
+                  </p>
               </div>
             </>
           )}
@@ -274,7 +337,7 @@ export function SimpleImageUploader({
       <input
         ref={inputRef}
         type="file"
-        accept={accept}
+        accept={normalizedAccept}
         onChange={handleFileChange}
         className="hidden"
       />

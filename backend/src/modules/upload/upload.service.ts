@@ -832,6 +832,8 @@ export class UploadService {
     generateThumbnail: boolean = true,
     realFolderId?: string,
     source?: 'upload' | 'editor',
+    maxWidth?: number,
+    maxHeight?: number,
   ): Promise<SingleFileUploadResult> {
     const serverBaseUrl = this.configService.get<string>('SERVER_BASE_URL', 'http://localhost:6520');
     // 修复文件名编码问题
@@ -907,27 +909,51 @@ export class UploadService {
     let uploadExtension = path.extname(originalName).slice(1) || 'unknown';
 
     // 如果开启压缩且是图片，进行压缩处理（从配置读取压缩参数）
-    if (compress && this.imageService.isSupportedImageType(file.mimetype)) {
+    // SVG 为矢量图，不压缩/不栅格化，原样保存
+    if (
+      compress &&
+      this.imageService.isSupportedImageType(file.mimetype) &&
+      file.mimetype !== 'image/svg+xml'
+    ) {
       try {
         // 从配置服务获取压缩参数
         const compressionConfig = await this.sysConfigService.getCompressionConfig();
         const thresholdBytes = compressionConfig.threshold * 1024 * 1024; // MB转字节
-        
-        // 只有文件大小超过阈值才压缩
-        if (file.size > thresholdBytes) {
+
+        // 调用方（如平台LOGO）可指定更严格的尺寸上限；未指定时用全局压缩配置
+        const limitWidth =
+          maxWidth && maxWidth > 0 ? maxWidth : compressionConfig.maxWidth;
+        const limitHeight =
+          maxHeight && maxHeight > 0 ? maxHeight : compressionConfig.maxHeight;
+
+        // 是否超过调用方指定的尺寸上限（如平台 LOGO 配置的 400x400）
+        let exceedsDimensions = false;
+        if ((maxWidth && maxWidth > 0) || (maxHeight && maxHeight > 0)) {
+          try {
+            const info = await this.imageService.getImageInfo(file.buffer);
+            exceedsDimensions =
+              (limitWidth > 0 && info.width > limitWidth) ||
+              (limitHeight > 0 && info.height > limitHeight);
+          } catch {
+            // 读不到尺寸时不按尺寸拦截，仍按文件大小阈值判断
+          }
+        }
+
+        // 文件大小超过阈值 或 超过尺寸上限 时压缩/缩放
+        if (file.size > thresholdBytes || exceedsDimensions) {
           const compressResult = await this.imageService.compressImage(
             file.buffer,
             {
               quality: compressionConfig.quality,
-              maxWidth: compressionConfig.maxWidth,
-              maxHeight: compressionConfig.maxHeight,
+              maxWidth: limitWidth,
+              maxHeight: limitHeight,
             },
           );
           uploadBuffer = compressResult.buffer;
           uploadMimeType = `image/${compressResult.format}`;
           uploadExtension = compressResult.format;
           this.logger.log(
-            `图片已压缩: ${originalName}, 原始大小: ${file.size}, 压缩后: ${compressResult.size}, 配置: quality=${compressionConfig.quality}, maxWidth=${compressionConfig.maxWidth}, maxHeight=${compressionConfig.maxHeight}`,
+            `图片已压缩: ${originalName}, 原始大小: ${file.size}, 压缩后: ${compressResult.size}, 配置: quality=${compressionConfig.quality}, maxWidth=${limitWidth}, maxHeight=${limitHeight}`,
           );
         } else {
           this.logger.log(

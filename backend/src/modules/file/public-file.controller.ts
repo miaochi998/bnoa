@@ -39,6 +39,12 @@ const BIZ_FILE_REFS: Array<{
     referenced: async (prisma, fileId) =>
       (await prisma.product.count({ where: { mainImage: fileId } })) > 0,
   },
+  // 平台管理：平台 LOGO（platforms.logo 存 fileId）
+  {
+    permission: 'platform:view',
+    referenced: async (prisma, fileId) =>
+      (await prisma.platform.count({ where: { logo: fileId } })) > 0,
+  },
   {
     permission: 'consumable:view',
     referenced: async (prisma, fileId) =>

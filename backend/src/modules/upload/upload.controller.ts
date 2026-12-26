@@ -198,6 +198,8 @@ export class UploadController {
     @Query('compress') compressStr: string,
     @Query('generateThumbnail') generateThumbnailStr: string,
     @Query('source') source: 'upload' | 'editor',
+    @Query('maxWidth') maxWidthStr: string,
+    @Query('maxHeight') maxHeightStr: string,
     @CurrentUser('userId') userId: string,
   ): Promise<SingleFileUploadResult> {
     if (!file) {
@@ -205,9 +207,13 @@ export class UploadController {
     }
     const compress = compressStr !== 'false';
     const generateThumbnail = generateThumbnailStr !== 'false';
+    const maxWidth = maxWidthStr ? Number(maxWidthStr) : undefined;
+    const maxHeight = maxHeightStr ? Number(maxHeightStr) : undefined;
     return this.uploadService.uploadSingleFile(
       file, folderId, storageMode, userId,
       compress, generateThumbnail, realFolderId, source,
+      Number.isFinite(maxWidth) && (maxWidth as number) > 0 ? maxWidth : undefined,
+      Number.isFinite(maxHeight) && (maxHeight as number) > 0 ? maxHeight : undefined,
     );
   }
 

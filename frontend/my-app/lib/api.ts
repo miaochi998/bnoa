@@ -3421,6 +3421,7 @@ class ApiClient {
     onProgress?: (progress: number) => void,
     realFolderId?: string,
     storageMode?: 'rustfs' | 'local',
+    options?: { maxWidth?: number; maxHeight?: number },
   ): Promise<{ fileId: string; url: string; originalName: string }> {
     const formData = new FormData();
     formData.append('file', file);
@@ -3429,6 +3430,13 @@ class ApiClient {
     if (folderId) params.append('folderId', folderId);
     if (realFolderId) params.append('realFolderId', realFolderId);
     if (storageMode) params.append('storageMode', storageMode);
+    // 上传配置项里声明的尺寸上限（如平台 LOGO 的 400x400）需要真正下发到压缩环节
+    if (options?.maxWidth && options.maxWidth > 0) {
+      params.append('maxWidth', String(options.maxWidth));
+    }
+    if (options?.maxHeight && options.maxHeight > 0) {
+      params.append('maxHeight', String(options.maxHeight));
+    }
     params.append('compress', 'true');
     params.append('generateThumbnail', 'false');
 

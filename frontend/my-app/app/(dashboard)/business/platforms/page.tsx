@@ -42,9 +42,10 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { apiClient } from '@/lib/api';
+import { apiClient, getFilePreviewUrl } from '@/lib/api';
 import { useFieldPermissions } from '@/lib/hooks/useFieldPermissions';
 import { usePermissionStore } from '@/lib/stores/permission-store';
+import { ImageThumb } from '@/components/business/ImageThumb';
 import {
     Globe,
     Plus,
@@ -98,6 +99,23 @@ const platformTypeOptions = [
     { label: '跨境电商', value: 'CROSS_BORDER' },
     { label: '社交电商', value: 'SOCIAL' },
 ];
+
+/** 平台 LOGO 统一按 fileId 显示；兼容历史数据里存的是 proxy URL 的情况 */
+function toFileId(value?: string | null): string | null {
+    if (!value) return null;
+    const trimmed = value.trim();
+    if (
+        /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(
+            trimmed,
+        )
+    ) {
+        return trimmed;
+    }
+    const m = trimmed.match(
+        /\/public\/files\/([0-9a-fA-F-]{36})\/(?:preview|thumbnail)/,
+    );
+    return m ? m[1] : null;
+}
 
 interface SortableRowProps {
     id: string;
@@ -172,6 +190,11 @@ export default function PlatformPage() {
     // 删除确认
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [platformToDelete, setPlatformToDelete] = useState<Platform | null>(null);
+
+    // 大图预览
+    const [previewOpen, setPreviewOpen] = useState(false);
+    const [previewImage, setPreviewImage] = useState<string | null>(null);
+    const [previewName, setPreviewName] = useState('');
 
     // 配置弹窗
     const [configDialogOpen, setConfigDialogOpen] = useState(false);
@@ -417,6 +440,7 @@ export default function PlatformPage() {
                                     <TableHeader>
                                         <TableRow>
                                             <TableHead className="w-10">拖拽</TableHead>
+                                            {fp.canView('logo') && <TableHead className="w-[72px]">平台Logo</TableHead>}
                                             {fp.canView('name') && <TableHead>平台名称</TableHead>}
                                             {fp.canView('code') && <TableHead>平台编码</TableHead>}
                                             {fp.canView('type') && <TableHead>平台类型</TableHead>}
@@ -429,7 +453,7 @@ export default function PlatformPage() {
                                     <TableBody>
                                         {platforms.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                                                <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                                                     暂无数据
                                                 </TableCell>
                                             </TableRow>
@@ -440,6 +464,20 @@ export default function PlatformPage() {
                                                     id={platform.id}
                                                     disabled={!canUpdate}
                                                 >
+                                                    {fp.canView('logo') && (
+                                                    <TableCell>
+                                                        <ImageThumb
+                                                            fileId={toFileId(platform.logo)}
+                                                            alt={platform.name ?? ''}
+                                                            size={40}
+                                                            onPreview={(fileId, alt) => {
+                                                                setPreviewImage(getFilePreviewUrl(fileId));
+                                                                setPreviewName(alt || '');
+                                                                setPreviewOpen(true);
+                                                            }}
+                                                        />
+                                                    </TableCell>
+                                                    )}
                                                     {fp.canView('name') && (
                                                     <TableCell className="font-medium">
                                                         <EditableCell
@@ -609,6 +647,9 @@ export default function PlatformPage() {
                                 onChange={(url) => setForm({ ...form, logo: url })}
                                 realFolderId={logoConfig?.realFolderId || undefined}
                                 storageMode="rustfs"
+                                returnFileId={true}
+                                maxWidth={logoConfig?.maxWidth}
+                                maxHeight={logoConfig?.maxHeight}
                                 maxSize={logoConfig?.maxSize || 20}
                                 accept={logoConfig?.formats?.length ? logoConfig.formats.map(f => `image/${f}`).join(',') : 'image/jpeg,image/png,image/webp,image/gif'}
                                 placeholder="点击或拖拽上传Logo图片"
@@ -675,6 +716,23 @@ export default function PlatformPage() {
                     }
                 }}
             />
+
+            {/* 大图预览弹窗 */}
+            <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+                <DialogContent className="bg-[#2e2e2e] border-[#1e1e1e] text-white max-w-4xl">
+                    <DialogHeader>
+                        <DialogTitle>{previewName || '平台Logo'}</DialogTitle>
+                    </DialogHeader>
+                    {previewImage && (
+                        <img
+                            src={previewImage}
+                            alt={previewName || '平台Logo大图'}
+                            className="w-full max-h-[80vh] object-contain rounded cursor-pointer"
+                            onClick={() => setPreviewOpen(false)}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
