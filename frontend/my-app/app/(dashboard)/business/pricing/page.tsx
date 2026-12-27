@@ -32,6 +32,8 @@ import {
     MatrixResult, TentativeMap, PlanData,
 } from './types';
 import { useFieldPermissions } from '@/lib/hooks/useFieldPermissions';
+import { SearchableSelect } from '@/components/shared/SearchableSelect';
+import { toast } from 'sonner';
 
 interface LinkOption {
     id: string;
@@ -48,6 +50,7 @@ export default function PricingPage() {
     const searchParams = useSearchParams();
     const router = useRouter();
     const planLoadedRef = useRef(false);
+    const taxRateDirtyRef = useRef(false);
 
     const [links, setLinks] =
         useState<LinkOption[]>([]);
@@ -81,6 +84,26 @@ export default function PricingPage() {
             .then(setLinks).catch(() => {});
     }, []);
 
+    // 当前用户的默认税费率（个人设置）：进入页面时自动填充；
+    // 通过 URL 加载历史方案时以方案自带的税费率为准，不被默认值覆盖
+    useEffect(() => {
+        apiClient.getCurrentUser()
+            .then((u: any) => {
+                const dt = u?.defaultTaxRate;
+                if (
+                    dt != null &&
+                    Number.isFinite(Number(dt)) &&
+                    !planLoadedRef.current &&
+                    !taxRateDirtyRef.current
+                ) {
+                    setTaxRate(
+                        String(Math.round(Number(dt) * 100 * 100) / 100),
+                    );
+                }
+            })
+            .catch(() => {});
+    }, []);
+
     // 从 URL 参数自动加载方案
     // ⚠️ 必须等字段权限加载完成（fp.loaded）再判断 canView，
     // 否则带 ?planId 直接打开/刷新时会因权限未就绪而误报「无查看权限」。
@@ -98,6 +121,28 @@ export default function PricingPage() {
                 .catch(() => {});
         }
     }, [searchParams, fp.loaded]);
+
+    // 把当前税费率设为当前用户的默认税费率（仅本人生效）
+    const handleSetDefaultTaxRate = async () => {
+        const val = Number(taxRate);
+        if (
+            taxRate.trim() === '' ||
+            !Number.isFinite(val) ||
+            val < 0 ||
+            val >= 100
+        ) {
+            alert('请输入 0~99 之间的税费率');
+            return;
+        }
+        try {
+            await apiClient.updateProfile({
+                defaultTaxRate: val / 100,
+            });
+            toast.success('已设为默认税费率');
+        } catch (e: any) {
+            toast.error(e?.message || '设置默认税费率失败');
+        }
+    };
 
     const handleCalculate = async () => {
         if (!linkId) {
@@ -289,23 +334,24 @@ export default function PricingPage() {
                                 选择链接
                                 <span className="text-red-500 ml-1">*</span>
                             </Label>
-                            <Select value={linkId} onValueChange={setLinkId}>
-                                <SelectTrigger className="bg-[#1e1e1e] border-[#1e1e1e] text-white">
-                                    <SelectValue placeholder="选择链接" />
-                                </SelectTrigger>
-                                <SelectContent className="bg-[#2e2e2e] border-[#1e1e1e]">
-                                    {links.map((l) => (
-                                        <SelectItem key={l.id} value={l.id} className="text-white">
-                                            {l.name}
-                                            {l.shop && (
-                                                <span className="text-[#8e8e8e] ml-1">
-                                                    ({l.shop.platform?.name} - {l.shop.name})
-                                                </span>
-                                            )}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <SearchableSelect
+                                value={linkId}
+                                onValueChange={setLinkId}
+                                placeholder="选择链接"
+                                searchPlaceholder="搜索链接名称/店铺..."
+                                options={links.map((l) => ({
+                                    value: l.id,
+                                    label: `${l.name}${
+                                        l.shop
+                                            ? ` (${
+                                                  l.shop.platform?.name
+                                                      ? `${l.shop.platform.name} - `
+                                                      : ''
+                                              }${l.shop.name})`
+                                            : ''
+                                    }`,
+                                }))}
+                            />
                         </div>
                         <div className="space-y-2">
                             <Label className="text-white">
@@ -340,12 +386,31 @@ export default function PricingPage() {
                         </div>
                         <div className="space-y-2">
                             <Label className="text-white">税费率(%)</Label>
-                            <Input
-                                type="number" step="0.1" min="0" max="99"
-                                value={taxRate}
-                                onChange={(e) => setTaxRate(e.target.value)}
-                                className="bg-[#1e1e1e] border-[#1e1e1e] text-white"
-                            />
+                            <div className="flex items-center gap-2">
+                                <Input
+                                    type="number" step="0.1" min="0" max="99"
+                                    value={taxRate}
+                                    onChange={(e) => {
+                                        taxRateDirtyRef.current = true;
+                                        setTaxRate(e.target.value);
+                                    }}
+                                    className="flex-1 min-w-0 bg-[#1e1e1e] border-[#1e1e1e] text-white"
+                                />
+                                {taxRate.trim() !== ''
+                                    && Number.isFinite(Number(taxRate))
+                                    && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={handleSetDefaultTaxRate}
+                                        title="把当前税费率设为我的默认税费率（只对我的账号生效，可随时重新设置）"
+                                        className="shrink-0 border-[#1e1e1e] bg-[#2e2e2e] text-white hover:bg-[#363636]"
+                                    >
+                                        设为默认
+                                    </Button>
+                                )}
+                            </div>
                         </div>
                         <div className="flex items-end gap-2">
                             <Button
@@ -358,7 +423,14 @@ export default function PricingPage() {
                             {result && (
                                 <Button
                                     variant="outline"
-                                    onClick={() => setSaveOpen(true)}
+                                    onClick={() => {
+                                        // 方案名称默认填入当前链接名称，可在此基础上修改
+                                        const cur = links.find(
+                                            (l) => l.id === linkId,
+                                        );
+                                        setPlanName(cur?.name || '');
+                                        setSaveOpen(true);
+                                    }}
                                     className="border-[#1e1e1e] bg-[#2e2e2e] text-white hover:bg-[#363636]"
                                 >
                                     <Save className="w-4 h-4 mr-2" />

@@ -595,6 +595,9 @@ export default function SkusPage() {
                                                             {fp.canView('type') && (
                                                                 <TableHead className="text-[#8e8e8e]">类型</TableHead>
                                                             )}
+                                                            {fp.canView('weight') && (
+                                                                <TableHead className="text-[#8e8e8e] text-right">重量</TableHead>
+                                                            )}
                                                             {fp.canView('finishedProducts') && (
                                                                 <TableHead className="text-[#8e8e8e]">成品</TableHead>
                                                             )}
@@ -603,6 +606,15 @@ export default function SkusPage() {
                                                             )}
                                                             {fp.canView('expressCost') && (
                                                                 <TableHead className="text-[#8e8e8e] text-right">快递费</TableHead>
+                                                            )}
+                                                            {fp.canView('defaultExpressCompanyId') && (
+                                                                <TableHead className="text-[#8e8e8e]">快递公司</TableHead>
+                                                            )}
+                                                            {fp.canView('miscFee') && (
+                                                                <TableHead className="text-[#8e8e8e] text-right">综合费用</TableHead>
+                                                            )}
+                                                            {fp.canView('comboPackageFee') && (
+                                                                <TableHead className="text-[#8e8e8e] text-right">组合包装费</TableHead>
                                                             )}
                                                             {fp.canView('totalCost') && (
                                                                 <TableHead className="text-[#8e8e8e] text-right">总成本</TableHead>
@@ -637,6 +649,11 @@ export default function SkusPage() {
                                                                     <DictTag typeCode="sku_type" value={sku.type} />
                                                                 </TableCell>
                                                                 )}
+                                                                {fp.canView('weight') && (
+                                                                <TableCell className="text-white text-right">
+                                                                    {sku.weight != null ? `${Number(sku.weight)}kg` : '-'}
+                                                                </TableCell>
+                                                                )}
                                                                 {fp.canView('finishedProducts') && (
                                                                 <TableCell className="text-[#8e8e8e] max-w-[200px] truncate">
                                                                     {(sku.finishedProducts ?? []).map((fp) =>
@@ -652,6 +669,21 @@ export default function SkusPage() {
                                                                 {fp.canView('expressCost') && (
                                                                 <TableCell className="text-white text-right">
                                                                     {fmt(sku.expressCost)}
+                                                                </TableCell>
+                                                                )}
+                                                                {fp.canView('defaultExpressCompanyId') && (
+                                                                <TableCell className="text-[#8e8e8e]">
+                                                                    {sku.expressCompany?.name || '-'}
+                                                                </TableCell>
+                                                                )}
+                                                                {fp.canView('miscFee') && (
+                                                                <TableCell className="text-white text-right">
+                                                                    {fmt(sku.miscFee)}
+                                                                </TableCell>
+                                                                )}
+                                                                {fp.canView('comboPackageFee') && (
+                                                                <TableCell className="text-white text-right">
+                                                                    {fmt(sku.comboPackageFee)}
                                                                 </TableCell>
                                                                 )}
                                                                 {fp.canView('totalCost') && (

@@ -289,6 +289,7 @@ class ApiClient {
     email?: string;
     phone?: string;
     description?: string;
+    defaultTaxRate?: number;
   }): Promise<AuthUser> {
     const response = await this.request<AuthUser>('/auth/profile', {
       method: 'PATCH',

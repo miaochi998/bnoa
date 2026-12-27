@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Star, Check, Layers } from 'lucide-react';
 import {
     Card, CardContent, CardHeader, CardTitle,
@@ -48,6 +48,31 @@ export function PricingMatrix({
     // 已确认的自定义售价（用于判断按钮状态）
     const [confirmedCustomPrices, setConfirmedCustomPrices] =
         useState<Record<string, string>>({});
+
+    // 加载历史方案 / 新计算结果时：把「自定义暂定价」按利润率反算为售价，
+    // 回填到自定义售价输入框并标记为已确认，与正常输入售价确认后的显示一致。
+    // 注意只依赖 result：用户在输入框里的编辑（tentativeMap 变化）不能被覆盖。
+    useEffect(() => {
+        const inputs: Record<string, string> = {};
+        const confirmed: Record<string, string> = {};
+        const divisor = 1 - commissionRate - taxRate;
+        for (const sku of result.skus) {
+            const rate = tentativeMap[sku.skuId];
+            if (rate === undefined) continue;
+            // 属于标准利润率档位的不走自定义售价
+            if (sku.prices.some((p) => p.profitRate === rate)) continue;
+            if (!(divisor > 0) || !(sku.skuCost > 0)) continue;
+            const price = (sku.skuCost * (1 + rate)) / divisor;
+            if (!Number.isFinite(price) || price <= 0) continue;
+            // 售价按分（两位小数）还原：保存的利润率是 4 位小数，反算会有 ±0.001 级误差
+            const s = String(Math.round(price * 100) / 100);
+            inputs[sku.skuId] = s;
+            confirmed[sku.skuId] = s;
+        }
+        setCustomPriceInputs(inputs);
+        setConfirmedCustomPrices(confirmed);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [result]);
 
     const skus = skuFilter === 'all'
         ? result.skus

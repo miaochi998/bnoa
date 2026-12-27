@@ -7,6 +7,7 @@ export interface User {
   name?: string;
   description?: string;
   status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
+  defaultTaxRate?: number | null;
   roles: Role[];
   permissions: string[];
   createdAt: string;

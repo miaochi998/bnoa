@@ -17,6 +17,7 @@ model User {
   avatar                 String?                 @db.VarChar(500)
   description            String?
   status                 UserStatus              @default(ACTIVE)
+  defaultTaxRate         Float?                  @map("default_tax_rate")
   lastLoginAt            DateTime?               @map("last_login_at")
   lastLoginIp            String?                 @map("last_login_ip") @db.VarChar(50)
   loginCount             Int                     @default(0) @map("login_count")

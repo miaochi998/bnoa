@@ -7,6 +7,9 @@ import {
     MaxLength,
     Matches,
     ValidateIf,
+    IsNumber,
+    Min,
+    Max,
 } from 'class-validator';
 
 export class UpdateProfileDto {
@@ -34,4 +37,14 @@ export class UpdateProfileDto {
     @IsString()
     @MaxLength(200, { message: '个人简介最多200个字符' })
     description?: string;
+
+    @ApiProperty({
+        description: '个人默认税费率（小数 0~1，如 0.13 表示 13%），用于定价计算自动填充',
+        required: false,
+    })
+    @IsOptional()
+    @IsNumber({}, { message: '默认税费率必须是数字' })
+    @Min(0, { message: '默认税费率不能小于0' })
+    @Max(1, { message: '默认税费率不能大于1' })
+    defaultTaxRate?: number;
 }

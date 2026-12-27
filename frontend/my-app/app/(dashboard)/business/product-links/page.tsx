@@ -118,6 +118,8 @@ interface Sku {
 
 export default function ProductLinkPage() {
     const fp = useFieldPermissions('product-link');
+    // 展开的 SKU 表格字段按 SKU 管理模块的字段权限控制
+    const skuFp = useFieldPermissions('sku');
     const [links, setLinks] = useState<ProductLink[]>(
         [],
     );
@@ -524,9 +526,21 @@ export default function ProductLinkPage() {
                                                         <TableRow className="hover:bg-transparent">
                                                             <TableHead className="text-muted-foreground">SKU名称</TableHead>
                                                             <TableHead className="text-muted-foreground">类型</TableHead>
+                                                            {skuFp.canView('weight') && (
+                                                                <TableHead className="text-muted-foreground text-right">重量</TableHead>
+                                                            )}
                                                             <TableHead className="text-muted-foreground">成品</TableHead>
                                                             <TableHead className="text-muted-foreground text-right">成品成本</TableHead>
                                                             <TableHead className="text-muted-foreground text-right">快递费</TableHead>
+                                                            {skuFp.canView('defaultExpressCompanyId') && (
+                                                                <TableHead className="text-muted-foreground">快递公司</TableHead>
+                                                            )}
+                                                            {skuFp.canView('miscFee') && (
+                                                                <TableHead className="text-muted-foreground text-right">综合费用</TableHead>
+                                                            )}
+                                                            {skuFp.canView('comboPackageFee') && (
+                                                                <TableHead className="text-muted-foreground text-right">组合包装费</TableHead>
+                                                            )}
                                                             <TableHead className="text-muted-foreground text-right">总成本</TableHead>
                                                             <TableHead className="text-muted-foreground">状态</TableHead>
                                                             <PermissionGate permission="sku:composition">
@@ -541,6 +555,11 @@ export default function ProductLinkPage() {
                                                                 <TableCell>
                                                                     <DictTag typeCode="sku_type" value={sku.type} />
                                                                 </TableCell>
+                                                                {skuFp.canView('weight') && (
+                                                                    <TableCell className="text-right">
+                                                                        {sku.weight != null ? `${Number(sku.weight)}kg` : '-'}
+                                                                    </TableCell>
+                                                                )}
                                                                 <TableCell className="max-w-[200px] truncate">
                                                                     {sku.finishedProducts?.map((fp) =>
                                                                         `${fp.finishedProduct.name}×${fp.quantity}`
@@ -552,6 +571,21 @@ export default function ProductLinkPage() {
                                                                 <TableCell className="text-right">
                                                                     {sku.expressCost != null ? `¥${Number(sku.expressCost).toFixed(3)}` : '-'}
                                                                 </TableCell>
+                                                                {skuFp.canView('defaultExpressCompanyId') && (
+                                                                    <TableCell>
+                                                                        {sku.expressCompany?.name || '-'}
+                                                                    </TableCell>
+                                                                )}
+                                                                {skuFp.canView('miscFee') && (
+                                                                    <TableCell className="text-right">
+                                                                        {sku.miscFee != null ? `¥${Number(sku.miscFee).toFixed(3)}` : '-'}
+                                                                    </TableCell>
+                                                                )}
+                                                                {skuFp.canView('comboPackageFee') && (
+                                                                    <TableCell className="text-right">
+                                                                        {sku.comboPackageFee != null ? `¥${Number(sku.comboPackageFee).toFixed(3)}` : '-'}
+                                                                    </TableCell>
+                                                                )}
                                                                 <TableCell className="text-right font-medium text-primary">
                                                                     {sku.totalCost != null ? `¥${Number(sku.totalCost).toFixed(3)}` : '-'}
                                                                 </TableCell>

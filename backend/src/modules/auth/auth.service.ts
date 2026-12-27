@@ -511,6 +511,7 @@ export class AuthService {
       avatar: user.avatar,
       status: user.status,
       description: user.description,
+      defaultTaxRate: user.defaultTaxRate,
       lastLoginAt: user.lastLoginAt,
       createdAt: user.createdAt,
       roles: user.userRoles.map((ur) => ({
@@ -562,7 +563,7 @@ export class AuthService {
       }
     }
 
-    const updateData: Record<string, string | null> = {};
+    const updateData: Record<string, string | number | null> = {};
     if (dto.name !== undefined) updateData.name = dto.name;
     if (dto.email !== undefined) updateData.email = dto.email;
     if (dto.phone !== undefined) {
@@ -570,6 +571,9 @@ export class AuthService {
     }
     if (dto.description !== undefined) {
       updateData.description = dto.description || null;
+    }
+    if (dto.defaultTaxRate !== undefined) {
+      updateData.defaultTaxRate = dto.defaultTaxRate;
     }
 
     await this.prisma.user.update({
