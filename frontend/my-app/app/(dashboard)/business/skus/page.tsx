@@ -796,6 +796,7 @@ export default function SkusPage() {
                     if (!open) setSelectedSkuId(null);
                 }}
                 skuId={selectedSkuId}
+                onRecalculated={() => loadSkus()}
             />
         </div>
     );

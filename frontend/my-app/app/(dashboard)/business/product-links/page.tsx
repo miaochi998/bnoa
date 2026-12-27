@@ -227,6 +227,30 @@ export default function ProductLinkPage() {
         setFormOpen(true);
     };
 
+    // 成本组成弹窗里「重算成本」成功后：刷新该链接展开的 SKU（缓存成本）与链接统计
+    const handleSkuRecalculated = useCallback(async () => {
+        const targetLinkId = selectedSkuId
+            ? Object.keys(expandedSkus).find((lid) =>
+                  (expandedSkus[lid] || []).some((s) => s.id === selectedSkuId),
+              )
+            : undefined;
+        if (targetLinkId) {
+            try {
+                const data = await apiClient.getSkus({
+                    linkId: targetLinkId,
+                    pageSize: 1000,
+                });
+                setExpandedSkus((prev) => ({
+                    ...prev,
+                    [targetLinkId]: data.list || [],
+                }));
+            } catch {
+                /* ignore */
+            }
+        }
+        fetchLinks();
+    }, [selectedSkuId, expandedSkus, fetchLinks]);
+
     const handleDelete = async () => {
         if (!toDelete) return;
         try {
@@ -662,6 +686,7 @@ export default function ProductLinkPage() {
                     if (!open) setSelectedSkuId(null);
                 }}
                 skuId={selectedSkuId}
+                onRecalculated={handleSkuRecalculated}
             />
         </div>
     );

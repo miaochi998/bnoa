@@ -5,19 +5,24 @@
  * SKU 管理、链接管理、定价计算、历史方案 4 处共用。
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Loader2,
+  RefreshCw,
   Truck,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
 import { apiClient } from '@/lib/api';
+import { useFieldPermissions } from '@/lib/hooks/useFieldPermissions';
+import { usePermissionStore } from '@/lib/stores/permission-store';
 import { ImageThumb } from './ImageThumb';
 import { ImagePreviewDialog } from './ImagePreviewDialog';
 import {
@@ -29,44 +34,77 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   skuId: string | null;
+  /** 重算成功后通知宿主页面刷新（列表里的缓存成本同步更新） */
+  onRecalculated?: () => void;
 }
 
 export function SkuCompositionDialog({
   open,
   onOpenChange,
   skuId,
+  onRecalculated,
 }: Props) {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [recalculating, setRecalculating] = useState(false);
   const [preview, setPreview] = useState<{
     fileId: string;
     alt?: string;
   } | null>(null);
 
+  // 重算成本需要 sku:update 权限 + SKU 字段权限「总成本」可编辑（与 SKU 管理页行内按钮口径一致）
+  const canUpdateSku = usePermissionStore((s) => s.hasPermission('sku:update'));
+  const skuFp = useFieldPermissions('sku');
+  const canRecalc = canUpdateSku && skuFp.canEdit('totalCost');
+
+  const reqSeq = useRef(0);
+
+  const loadComposition = useCallback(async (id: string, silent = false) => {
+    const seq = ++reqSeq.current;
+    if (!silent) setLoading(true);
+    setError('');
+    try {
+      const res = await apiClient.getSkuComposition(id);
+      if (seq === reqSeq.current) setData(res);
+    } catch (e: any) {
+      if (seq === reqSeq.current) {
+        const msg = e?.message || '加载成本组成失败';
+        if (silent) {
+          toast.error(msg);
+        } else {
+          setError(msg);
+        }
+      }
+    } finally {
+      if (seq === reqSeq.current) setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!open || !skuId) return;
-    let cancelled = false;
-    setLoading(true);
-    setError('');
     setData(null);
-    apiClient
-      .getSkuComposition(skuId)
-      .then((res) => {
-        if (!cancelled) setData(res);
-      })
-      .catch((e: any) => {
-        if (!cancelled) {
-          setError(e?.message || '加载成本组成失败');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    loadComposition(skuId);
     return () => {
-      cancelled = true;
+      reqSeq.current++;
     };
-  }, [open, skuId]);
+  }, [open, skuId, loadComposition]);
+
+  const handleRecalculate = useCallback(async () => {
+    if (!skuId || recalculating) return;
+    setRecalculating(true);
+    try {
+      await apiClient.recalculateSkuCost(skuId);
+      toast.success('成本已重算');
+      // 静默刷新弹窗内数据（更新汇总/明细与「是否一致」提示）
+      await loadComposition(skuId, true);
+      onRecalculated?.();
+    } catch (e: any) {
+      toast.error(e?.message || '重算成本失败');
+    } finally {
+      setRecalculating(false);
+    }
+  }, [skuId, recalculating, loadComposition, onRecalculated]);
 
   const summaryItems = data
     ? [
@@ -83,10 +121,31 @@ export function SkuCompositionDialog({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="bg-[#262626] border-[#1e1e1e] text-white sm:max-w-5xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>
-              SKU 成本组成
-              {data?.sku?.name ? ` - ${data.sku.name}` : ''}
-            </DialogTitle>
+            <div className="flex items-center justify-between gap-3 pr-8">
+              <DialogTitle>
+                SKU 成本组成
+                {data?.sku?.name ? ` - ${data.sku.name}` : ''}
+              </DialogTitle>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRecalculate}
+                disabled={!skuId || loading || recalculating || !canRecalc}
+                title={
+                  canRecalc
+                    ? '按当前成品/耗材/工费等重新计算 SKU 成本'
+                    : '需要 SKU 更新权限且「总成本」字段可编辑'
+                }
+                className="border-[#3e3e3e] bg-[#2e2e2e] text-white hover:bg-[#363636] hover:text-white cursor-pointer transition-colors duration-200 active:scale-[0.98]"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 mr-1 ${
+                    recalculating ? 'animate-spin' : ''
+                  }`}
+                />
+                重算成本
+              </Button>
+            </div>
           </DialogHeader>
 
           {loading ? (
