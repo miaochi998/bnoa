@@ -174,6 +174,54 @@ export class SkuController {
         return this.stripNestedFinishedProductCost(list, user);
     }
 
+    // ==================== SKU 备注快捷短语（全局共用） ====================
+    // 注意：必须定义在 @Get(':id') 之前，否则 remark-phrases 会被当成 :id
+
+    @Get('remark-phrases')
+    @Permissions('sku:view')
+    @ApiOperation({ summary: '获取 SKU 备注快捷短语列表' })
+    async findRemarkPhrases() {
+        return this.skuService.findRemarkPhrases();
+    }
+
+    @Post('remark-phrases')
+    @Permissions('sku:update')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: '新增 SKU 备注快捷短语' })
+    async createRemarkPhrase(
+        @Body() body: { content: string },
+        @CurrentUser() user: UserPayload,
+    ) {
+        return this.skuService.createRemarkPhrase(
+            body?.content ?? '',
+            user.sub,
+        );
+    }
+
+    @Patch('remark-phrases/:id')
+    @Permissions('sku:update')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: '修改 SKU 备注快捷短语' })
+    async updateRemarkPhrase(
+        @Param('id') id: string,
+        @Body() body: { content: string },
+        @CurrentUser() user: UserPayload,
+    ) {
+        return this.skuService.updateRemarkPhrase(
+            id,
+            body?.content ?? '',
+            user.sub,
+        );
+    }
+
+    @Delete('remark-phrases/:id')
+    @Permissions('sku:update')
+    @HttpCode(HttpStatus.OK)
+    @ApiOperation({ summary: '删除 SKU 备注快捷短语' })
+    async deleteRemarkPhrase(@Param('id') id: string) {
+        return this.skuService.deleteRemarkPhrase(id);
+    }
+
     // ========== CRUD ==========
 
     @Get()

@@ -12,8 +12,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2, X } from 'lucide-react';
+import { toast } from 'sonner';
 import { useFieldPermissions } from '@/lib/hooks/useFieldPermissions';
+import { SearchableSelect } from '@/components/shared/SearchableSelect';
 
 interface LinkOption {
     id: string;
@@ -71,8 +73,13 @@ export function SkuForm({
     const [comboPackageFee, setComboPackageFee] = useState(
         sku?.comboPackageFee?.toString() || '0',
     );
+    // 后端 SKU 返回的是 defaultExpressCompanyId（标量）与 expressCompany（对象），
+    // 旧代码取不存在的 sku.defaultExpressCompany?.id → 编辑时总是显示「不设置」。
     const [expressId, setExpressId] = useState(
-        sku?.defaultExpressCompany?.id || '',
+        sku?.defaultExpressCompanyId ||
+            sku?.expressCompany?.id ||
+            sku?.defaultExpressCompany?.id ||
+            '',
     );
     const [status, setStatus] = useState(
         sku?.status || 'ENABLED',
@@ -105,9 +112,100 @@ export function SkuForm({
     const [expressList, setExpressList] =
         useState<ExpressOption[]>([]);
 
+    // 备注快捷短语（全局共用短语库）
+    const [phrases, setPhrases] = useState<
+        { id: string; content: string }[]
+    >([]);
+    const [addingPhrase, setAddingPhrase] = useState(false);
+    const [newPhrase, setNewPhrase] = useState('');
+    const [editingPhraseId, setEditingPhraseId] =
+        useState<string | null>(null);
+    const [editingPhraseText, setEditingPhraseText] = useState('');
+    const [phraseSaving, setPhraseSaving] = useState(false);
+
     useEffect(() => {
         loadOptions();
+        // 独立加载，避免短语接口异常影响其它下拉选项
+        apiClient
+            .getSkuRemarkPhrases()
+            .then((list) => setPhrases(list || []))
+            .catch(() => {});
     }, []);
+
+    /** 点击短语 → 追加到备注文本（纯文本，不存引用） */
+    const insertPhrase = (phrase: string) => {
+        if (!fp.canEdit('remark')) return;
+        const text = (phrase || '').trim();
+        if (!text) return;
+        const cur = remark.trim();
+        setRemark(cur ? `${cur}；${text}` : text);
+    };
+
+    const handleAddPhrase = async () => {
+        const text = newPhrase.trim();
+        if (!text) return;
+        if (phrases.some((p) => p.content === text)) {
+            toast.error('该快捷短语已存在');
+            return;
+        }
+        setPhraseSaving(true);
+        try {
+            const created = await apiClient.createSkuRemarkPhrase(text);
+            setPhrases((prev) => [...prev, created]);
+            setNewPhrase('');
+            setAddingPhrase(false);
+        } catch (e: any) {
+            toast.error(e?.message || '添加快捷短语失败');
+        } finally {
+            setPhraseSaving(false);
+        }
+    };
+
+    const startEditPhrase = (p: { id: string; content: string }) => {
+        setEditingPhraseId(p.id);
+        setEditingPhraseText(p.content);
+    };
+
+    const handleSaveEditPhrase = async (id: string) => {
+        const text = editingPhraseText.trim();
+        if (!text) {
+            toast.error('短语内容不能为空');
+            return;
+        }
+        if (phrases.some((p) => p.id !== id && p.content === text)) {
+            toast.error('该快捷短语已存在');
+            return;
+        }
+        setPhraseSaving(true);
+        try {
+            const updated = await apiClient.updateSkuRemarkPhrase(id, text);
+            setPhrases((prev) =>
+                prev.map((p) => (p.id === id ? updated : p)),
+            );
+            setEditingPhraseId(null);
+            setEditingPhraseText('');
+        } catch (e: any) {
+            toast.error(e?.message || '修改快捷短语失败');
+        } finally {
+            setPhraseSaving(false);
+        }
+    };
+
+    const handleDeletePhrase = async (id: string) => {
+        setPhraseSaving(true);
+        try {
+            await apiClient.deleteSkuRemarkPhrase(id);
+            setPhrases((prev) => prev.filter((p) => p.id !== id));
+            if (editingPhraseId === id) {
+                setEditingPhraseId(null);
+                setEditingPhraseText('');
+            }
+        } catch (e: any) {
+            toast.error(e?.message || '删除快捷短语失败');
+        } finally {
+            setPhraseSaving(false);
+        }
+    };
 
     const loadOptions = async () => {
         try {
@@ -196,7 +294,8 @@ export function SkuForm({
             submitData.comboPackageFee = parseFloat(comboPackageFee) || 0;
         }
         if (fp.canEdit('defaultExpressCompanyId')) {
-            submitData.defaultExpressCompanyId = expressId || undefined;
+            // 传 null 表示清空（选「不设置」），undefined 会让后端跳过更新清不掉
+            submitData.defaultExpressCompanyId = expressId || null;
         }
         if (fp.canEdit('finishedProducts')) {
             submitData.finishedProductItems = validFps;
@@ -249,31 +348,19 @@ export function SkuForm({
                         *
                     </span>
                 </Label>
-                <Select
+                <SearchableSelect
                     value={linkId}
                     onValueChange={setLinkId}
                     disabled={!!sku || !fp.canEdit('linkId')}
-                >
-                    <SelectTrigger className="bg-[#1e1e1e] border-[#1e1e1e] text-white">
-                        <SelectValue placeholder="选择链接" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-[#2e2e2e] border-[#1e1e1e]">
-                        {links.map((l) => (
-                            <SelectItem
-                                key={l.id}
-                                value={l.id}
-                                className="text-white"
-                            >
-                                {l.name}
-                                {l.shop && (
-                                    <span className="text-[#8e8e8e] ml-1">
-                                        ({l.shop.name})
-                                    </span>
-                                )}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                    placeholder="选择链接"
+                    searchPlaceholder="搜索链接名称/店铺..."
+                    options={links.map((l) => ({
+                        value: l.id,
+                        label: `${l.name}${
+                            l.shop ? ` (${l.shop.name})` : ''
+                        }`,
+                    }))}
+                />
                 {selectedLink?.shop && (
                     <p className="text-xs text-[#8e8e8e]">
                         店铺：{selectedLink.shop.name}
@@ -369,49 +456,26 @@ export function SkuForm({
                             key={idx}
                             className="flex gap-2 items-center"
                         >
-                            <Select
-                                value={
-                                    item.finishedProductId
-                                    || 'none'
-                                }
+                            <SearchableSelect
+                                value={item.finishedProductId}
                                 onValueChange={(v) =>
                                     updateFpItem(
                                         idx,
                                         'finishedProductId',
-                                        v === 'none'
-                                            ? '' : v,
-                                    )}
+                                        v,
+                                    )
+                                }
                                 disabled={!fp.canEdit('finishedProducts')}
-                            >
-                                <SelectTrigger className="flex-1 min-w-0 bg-[#1e1e1e] border-[#1e1e1e] text-white">
-                                    <SelectValue placeholder="选择成品" />
-                                </SelectTrigger>
-                                <SelectContent className="bg-[#2e2e2e] border-[#1e1e1e]">
-                                    <SelectItem
-                                        value="none"
-                                        className="text-white"
-                                    >
-                                        请选择成品
-                                    </SelectItem>
-                                    {fpOptions.map(
-                                        (fp) => (
-                                            <SelectItem
-                                                key={fp.id}
-                                                value={fp.id}
-                                                className="text-white"
-                                            >
-                                                {fp.name}
-                                                ({fp.code})
-                                                - ¥
-                                                {Number(
-                                                    fp.totalCost
-                                                    || 0,
-                                                ).toFixed(3)}
-                                            </SelectItem>
-                                        ),
-                                    )}
-                                </SelectContent>
-                            </Select>
+                                placeholder="选择成品"
+                                searchPlaceholder="搜索成品名称/编码..."
+                                className="flex-1 min-w-0"
+                                options={fpOptions.map((opt) => ({
+                                    value: opt.id,
+                                    label: `${opt.name}(${opt.code}) - ¥${Number(
+                                        opt.totalCost || 0,
+                                    ).toFixed(3)}`,
+                                }))}
+                            />
                             <Input
                                 type="number"
                                 min="1"
@@ -587,6 +651,170 @@ export function SkuForm({
                     disabled={!fp.canEdit('remark')}
                     className="bg-[#1e1e1e] border-[#1e1e1e] text-white disabled:opacity-50"
                 />
+
+                {/* 快捷短语（全局共用；点击追加到备注；修改/删除短语不影响已写入备注的文字） */}
+                <div className="rounded-md border border-[#1e1e1e] bg-[#1a1a1a] px-2 pt-1.5 pb-1">
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2.5">
+                        <span className="text-xs text-[#8e8e8e] shrink-0">
+                            快捷短语：
+                        </span>
+                        {phrases.length === 0 && (
+                            <span className="text-xs text-[#666]">
+                                暂无
+                            </span>
+                        )}
+                        {phrases.map((p) =>
+                            editingPhraseId === p.id ? (
+                                <span
+                                    key={p.id}
+                                    className="inline-flex items-center gap-1"
+                                >
+                                    <Input
+                                        value={editingPhraseText}
+                                        onChange={(e) =>
+                                            setEditingPhraseText(e.target.value)
+                                        }
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                handleSaveEditPhrase(p.id);
+                                            }
+                                            if (e.key === 'Escape') {
+                                                setEditingPhraseId(null);
+                                                setEditingPhraseText('');
+                                            }
+                                        }}
+                                        maxLength={200}
+                                        autoFocus
+                                        className="h-6 w-40 text-xs bg-[#1e1e1e] border-[#3e3e3e] text-white px-2"
+                                    />
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        onClick={() => handleSaveEditPhrase(p.id)}
+                                        disabled={phraseSaving}
+                                        className="h-6 px-1.5 text-xs bg-[#409fff] text-white hover:bg-[#409fff]/90"
+                                    >
+                                        保存
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => {
+                                            setEditingPhraseId(null);
+                                            setEditingPhraseText('');
+                                        }}
+                                        className="h-6 px-1.5 text-xs text-[#8e8e8e] hover:text-white"
+                                    >
+                                        取消
+                                    </Button>
+                                </span>
+                            ) : (
+                                <span
+                                    key={p.id}
+                                    className="group relative inline-flex items-center"
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={() => insertPhrase(p.content)}
+                                        disabled={!fp.canEdit('remark')}
+                                        title={
+                                            fp.canEdit('remark')
+                                                ? `点击追加到备注：${p.content}`
+                                                : p.content
+                                        }
+                                        className="inline-flex items-center max-w-[240px] truncate rounded border border-[#3e3e3e] bg-[#2a2a2a] px-2 py-0.5 text-xs text-[#d0d0d0] hover:border-[#409fff]/60 hover:text-white disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-colors duration-200 active:scale-[0.98]"
+                                    >
+                                        {p.content}
+                                    </button>
+                                    {fp.canEdit('remark') && (
+                                        <span className="absolute -top-1.5 -right-1.5 hidden group-hover:flex items-center gap-0.5">
+                                            <button
+                                                type="button"
+                                                title="修改短语"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    startEditPhrase(p);
+                                                }}
+                                                className="w-4 h-4 rounded-full bg-[#3a3a3a] border border-[#555] text-[#b7b7b7] hover:text-white hover:border-[#409fff] flex items-center justify-center cursor-pointer transition-colors duration-200"
+                                            >
+                                                <Pencil className="w-2.5 h-2.5" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                title="删除短语（已写入备注的文字不受影响）"
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    handleDeletePhrase(p.id);
+                                                }}
+                                                className="w-4 h-4 rounded-full bg-[#3a3a3a] border border-[#555] text-[#b7b7b7] hover:text-red-400 hover:border-red-400 flex items-center justify-center cursor-pointer transition-colors duration-200"
+                                            >
+                                                <X className="w-2.5 h-2.5" />
+                                            </button>
+                                        </span>
+                                    )}
+                                </span>
+                            ),
+                        )}
+                        {fp.canEdit('remark') && !addingPhrase && (
+                            <button
+                                type="button"
+                                onClick={() => setAddingPhrase(true)}
+                                className="inline-flex items-center gap-0.5 rounded border border-dashed border-[#3e3e3e] px-2 py-0.5 text-xs text-[#409fff] hover:border-[#409fff]/60 hover:bg-[#409fff]/10 cursor-pointer transition-colors duration-200 active:scale-[0.98]"
+                            >
+                                <Plus className="w-3 h-3" />
+                                添加快捷短语
+                            </button>
+                        )}
+                    </div>
+                    {addingPhrase && (
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                            <Input
+                                value={newPhrase}
+                                onChange={(e) => setNewPhrase(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        handleAddPhrase();
+                                    }
+                                    if (e.key === 'Escape') {
+                                        setAddingPhrase(false);
+                                        setNewPhrase('');
+                                    }
+                                }}
+                                placeholder="输入常用短语，如：已加快递袋及发货费"
+                                maxLength={200}
+                                autoFocus
+                                className="h-7 flex-1 text-xs bg-[#1e1e1e] border-[#3e3e3e] text-white placeholder:text-[#8e8e8e]"
+                            />
+                            <Button
+                                type="button"
+                                size="sm"
+                                onClick={handleAddPhrase}
+                                disabled={phraseSaving || !newPhrase.trim()}
+                                className="h-7 px-2 text-xs bg-[#409fff] text-white hover:bg-[#409fff]/90"
+                            >
+                                保存
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                    setAddingPhrase(false);
+                                    setNewPhrase('');
+                                }}
+                                className="h-7 px-2 text-xs text-[#8e8e8e] hover:text-white"
+                            >
+                                取消
+                            </Button>
+                        </div>
+                    )}
+                    <p className="mt-1 text-[10px] text-[#666]">
+                        点击短语追加到备注（用「；」分隔）；修改/删除短语不会改变已写入备注的文字。
+                    </p>
+                </div>
             </div>
             )}
 

@@ -820,7 +820,8 @@ export class SkuService {
                     },
                 },
             },
-            orderBy: { createdAt: 'desc' },
+            // 与链接管理列表（拖拽排序）保持完全一致的顺序
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         });
     }
 
@@ -837,8 +838,73 @@ export class SkuService {
                 weight: true,
                 totalCost: true,
             },
-            orderBy: { name: 'asc' },
+            // 与成品管理列表（拖拽排序）保持完全一致的顺序
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }],
         });
+    }
+
+    // ==================== SKU 备注快捷短语（全局共用） ====================
+
+    async findRemarkPhrases() {
+        return this.prisma.skuRemarkPhrase.findMany({
+            orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+            select: { id: true, content: true },
+        });
+    }
+
+    async createRemarkPhrase(content: string, userId: string) {
+        const text = (content || '').trim();
+        if (!text) {
+            throw new BadRequestException('快捷短语内容不能为空');
+        }
+        if (text.length > 200) {
+            throw new BadRequestException('快捷短语不能超过 200 个字符');
+        }
+        return this.prisma.skuRemarkPhrase.create({
+            data: {
+                content: text,
+                createdBy: userId,
+                updatedBy: userId,
+            },
+            select: { id: true, content: true },
+        });
+    }
+
+    async updateRemarkPhrase(
+        id: string,
+        content: string,
+        userId: string,
+    ) {
+        const text = (content || '').trim();
+        if (!text) {
+            throw new BadRequestException('快捷短语内容不能为空');
+        }
+        if (text.length > 200) {
+            throw new BadRequestException('快捷短语不能超过 200 个字符');
+        }
+        const existing = await this.prisma.skuRemarkPhrase.findUnique({
+            where: { id },
+        });
+        if (!existing) {
+            throw new NotFoundException('快捷短语不存在');
+        }
+        // 只更新短语库本身：已经写进 SKU 备注的是纯文本，不随这里修改
+        return this.prisma.skuRemarkPhrase.update({
+            where: { id },
+            data: { content: text, updatedBy: userId },
+            select: { id: true, content: true },
+        });
+    }
+
+    async deleteRemarkPhrase(id: string) {
+        const existing = await this.prisma.skuRemarkPhrase.findUnique({
+            where: { id },
+        });
+        if (!existing) {
+            throw new NotFoundException('快捷短语不存在');
+        }
+        await this.prisma.skuRemarkPhrase.delete({ where: { id } });
+        return { id };
     }
 
     private mapSku(sku: any) {

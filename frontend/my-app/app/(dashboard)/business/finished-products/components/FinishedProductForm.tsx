@@ -7,7 +7,7 @@ import { Label } from '@/components/ui/label';
 import { DictSelect } from '@/components/shared/DictSelect';
 import { apiClient } from '@/lib/api';
 import { Plus, Trash2 } from 'lucide-react';
-import { SearchableSelect } from './SearchableSelect';
+import { SearchableSelect } from '@/components/shared/SearchableSelect';
 import { SimpleImageUploader } from '@/components/upload/SimpleImageUploader';
 import { ImageThumb } from '@/components/business/ImageThumb';
 import { useFieldPermissions } from '@/lib/hooks/useFieldPermissions';

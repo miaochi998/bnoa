@@ -91,7 +91,8 @@ interface Sku {
     status: string;
     remark: string | null;
     link: LinkOption;
-    defaultExpressCompany: {
+    defaultExpressCompanyId?: string | null;
+    expressCompany?: {
         id: string;
         name: string;
     } | null;

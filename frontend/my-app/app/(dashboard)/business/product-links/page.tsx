@@ -101,7 +101,8 @@ interface Sku {
     totalCost: number;
     status: string;
     remark: string | null;
-    defaultExpressCompany: {
+    defaultExpressCompanyId?: string | null;
+    expressCompany?: {
         id: string;
         name: string;
     } | null;

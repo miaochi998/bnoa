@@ -2936,6 +2936,45 @@ class ApiClient {
     return r.data;
   }
 
+  // ==================== SKU 备注快捷短语（全局共用） ====================
+
+  async getSkuRemarkPhrases(): Promise<
+    { id: string; content: string }[]
+  > {
+    const r = await this.request<any>('/business/skus/remark-phrases');
+    return r.data;
+  }
+
+  async createSkuRemarkPhrase(
+    content: string,
+  ): Promise<{ id: string; content: string }> {
+    const r = await this.request<any>('/business/skus/remark-phrases', {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    });
+    return r.data;
+  }
+
+  async updateSkuRemarkPhrase(
+    id: string,
+    content: string,
+  ): Promise<{ id: string; content: string }> {
+    const r = await this.request<any>(
+      `/business/skus/remark-phrases/${id}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ content }),
+      },
+    );
+    return r.data;
+  }
+
+  async deleteSkuRemarkPhrase(id: string): Promise<void> {
+    await this.request(`/business/skus/remark-phrases/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
   async createSku(data: any): Promise<any> {
     const r = await this.request<any>('/business/skus', {
       method: 'POST',
