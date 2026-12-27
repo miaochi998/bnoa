@@ -46,6 +46,7 @@ import { SkuCompositionDialog } from '@/components/business/SkuCompositionDialog
 import { PlatformItemInfo } from '@/components/business/PlatformItemInfo';
 import { PermissionGate } from '@/components/PermissionGate';
 import { EditableCell } from '@/components/shared/EditableCell';
+import { EditableSwitchCell } from '@/components/shared/EditableSwitchCell';
 import { useFieldPermissions } from '@/lib/hooks/useFieldPermissions';
 import { usePermissionStore } from '@/lib/stores/permission-store';
 import {
@@ -324,6 +325,52 @@ export default function SkusPage() {
                 item.id === id ? { ...item, name: newName } : item
             );
             setSkuGroups(groupSkusByLink(updated));
+        } catch (error: any) {
+            alert('更新失败: ' + (error.message || '请稍后重试'));
+            throw error;
+        }
+    };
+
+    // 列表内联更新 SKU 字段（重量 / 综合费用 / 组合包装费 / 状态）
+    const handleUpdateField = async (
+        id: string,
+        field: 'weight' | 'miscFee' | 'comboPackageFee' | 'status',
+        newValue: string,
+    ): Promise<void> => {
+        if (!fp.canEdit(field)) {
+            alert('你没有该字段的编辑权限');
+            throw new Error('no permission');
+        }
+        let payload: Record<string, any>;
+        if (field === 'status') {
+            payload = { status: newValue };
+        } else {
+            const num = Number(newValue);
+            const min = field === 'weight' ? 0.0001 : 0;
+            if (
+                newValue.trim() === '' ||
+                !Number.isFinite(num) ||
+                num < min
+            ) {
+                alert(
+                    field === 'weight'
+                        ? '重量必须为大于 0 的数字'
+                        : '请输入有效的非负数字',
+                );
+                throw new Error('invalid value');
+            }
+            payload = { [field]: num };
+        }
+        try {
+            // 后端更新后会自动重算 SKU 成本；用返回的最新 SKU 覆盖本地行
+            const updated = await apiClient.updateSku(id, payload);
+            const newSkus = skus.map((item) =>
+                item.id === id
+                    ? { ...item, ...(updated || payload) }
+                    : item,
+            );
+            setSkus(newSkus);
+            setSkuGroups(groupSkusByLink(newSkus));
         } catch (error: any) {
             alert('更新失败: ' + (error.message || '请稍后重试'));
             throw error;
@@ -650,8 +697,20 @@ export default function SkusPage() {
                                                                 </TableCell>
                                                                 )}
                                                                 {fp.canView('weight') && (
-                                                                <TableCell className="text-white text-right">
-                                                                    {sku.weight != null ? `${Number(sku.weight)}kg` : '-'}
+                                                                <TableCell className="text-right">
+                                                                    <PermissionGate
+                                                                        permission={fp.canEdit('weight') ? 'sku:update' : 'sku:__disabled__'}
+                                                                        fallback={<span className="text-white">{sku.weight != null ? `${Number(sku.weight)}kg` : '-'}</span>}
+                                                                    >
+                                                                        <EditableCell
+                                                                            value={sku.weight ?? ''}
+                                                                            onSave={(v) => handleUpdateField(sku.id, 'weight', v)}
+                                                                            type="number"
+                                                                            label="重量"
+                                                                            disabled={!fp.canEdit('weight')}
+                                                                            className="text-right text-white"
+                                                                        />
+                                                                    </PermissionGate>
                                                                 </TableCell>
                                                                 )}
                                                                 {fp.canView('finishedProducts') && (
@@ -677,13 +736,37 @@ export default function SkusPage() {
                                                                 </TableCell>
                                                                 )}
                                                                 {fp.canView('miscFee') && (
-                                                                <TableCell className="text-white text-right">
-                                                                    {fmt(sku.miscFee)}
+                                                                <TableCell className="text-right">
+                                                                    <PermissionGate
+                                                                        permission={fp.canEdit('miscFee') ? 'sku:update' : 'sku:__disabled__'}
+                                                                        fallback={<span className="text-white">{fmt(sku.miscFee)}</span>}
+                                                                    >
+                                                                        <EditableCell
+                                                                            value={sku.miscFee ?? 0}
+                                                                            onSave={(v) => handleUpdateField(sku.id, 'miscFee', v)}
+                                                                            type="number"
+                                                                            label="综合费用"
+                                                                            disabled={!fp.canEdit('miscFee')}
+                                                                            className="text-right text-white"
+                                                                        />
+                                                                    </PermissionGate>
                                                                 </TableCell>
                                                                 )}
                                                                 {fp.canView('comboPackageFee') && (
-                                                                <TableCell className="text-white text-right">
-                                                                    {fmt(sku.comboPackageFee)}
+                                                                <TableCell className="text-right">
+                                                                    <PermissionGate
+                                                                        permission={fp.canEdit('comboPackageFee') ? 'sku:update' : 'sku:__disabled__'}
+                                                                        fallback={<span className="text-white">{fmt(sku.comboPackageFee)}</span>}
+                                                                    >
+                                                                        <EditableCell
+                                                                            value={sku.comboPackageFee ?? 0}
+                                                                            onSave={(v) => handleUpdateField(sku.id, 'comboPackageFee', v)}
+                                                                            type="number"
+                                                                            label="组合包装费"
+                                                                            disabled={!fp.canEdit('comboPackageFee')}
+                                                                            className="text-right text-white"
+                                                                        />
+                                                                    </PermissionGate>
                                                                 </TableCell>
                                                                 )}
                                                                 {fp.canView('totalCost') && (
@@ -693,7 +776,17 @@ export default function SkusPage() {
                                                                 )}
                                                                 {fp.canView('status') && (
                                                                 <TableCell>
-                                                                    <DictTag typeCode="sku_status" value={sku.status} />
+                                                                    <PermissionGate
+                                                                        permission={fp.canEdit('status') ? 'sku:update' : 'sku:__disabled__'}
+                                                                        fallback={<DictTag typeCode="sku_status" value={sku.status} />}
+                                                                    >
+                                                                        <EditableSwitchCell
+                                                                            checked={sku.status === 'ENABLED'}
+                                                                            onSave={(checked) => handleUpdateField(sku.id, 'status', checked ? 'ENABLED' : 'DISABLED')}
+                                                                            activeLabel="启用"
+                                                                            inactiveLabel="关闭"
+                                                                        />
+                                                                    </PermissionGate>
                                                                 </TableCell>
                                                                 )}
                                                                 <TableCell className="text-right">
